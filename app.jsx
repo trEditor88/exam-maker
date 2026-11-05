@@ -290,7 +290,8 @@ const store = {
 /* ── 서버 연동 (Apps Script) ─────────────────────
    서버 주소가 없으면 localStorage 로 같은 API 를 흉내 내어 한 기기 안에서 동작합니다. */
 const syncUrl = () => {
-  try { return localStorage.getItem(LS_PREFIX + "sync") || SYNC_URL; } catch (e) { return SYNC_URL; }
+  // 예전 기본 주소(workers.dev, 한국에서 LA 로 연결돼 느림)를 저장해 둔 기기는 지금 기본 주소(서울 연결)로(2026-11-05)
+  try { const s = localStorage.getItem(LS_PREFIX + "sync"); return (s && !/^https:\/\/exam-api\.dawn-sea-4052\.workers\.dev\/?$/.test(s)) ? s : SYNC_URL; } catch (e) { return SYNC_URL; }
 };
 async function apiGet(params) {
   // 조회도 POST 로 보낸다: 토큰이 주소(브라우저 기록·로그)에 남지 않게
@@ -2160,7 +2161,7 @@ function ImportModal({ onImport, onClose }) {
 
 
 function SettingsModal({ onClose, flash }) {
-  const [url, setUrl] = useState(() => { try { return localStorage.getItem(LS_PREFIX + "sync") || ""; } catch (e) { return ""; } });
+  const [url, setUrl] = useState(() => { try { const s = localStorage.getItem(LS_PREFIX + "sync") || ""; return /^https:\/\/exam-api\.dawn-sea-4052\.workers\.dev\/?$/.test(s) ? "" : s; } catch (e) { return ""; } });   // 옛 기본 주소는 syncUrl() 이 무시하므로 빈칸(=기본 서버)으로 보여 줌
   const [busy, setBusy] = useState(false);
   const save = async () => {
     const u = url.trim();
