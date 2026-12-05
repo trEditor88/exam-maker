@@ -200,7 +200,7 @@ input[aria-label="공유 코드"]::placeholder{font-size:17px;font-weight:500;le
 .em-filepick svg{width:20px;height:20px;}
 /* 응시 기록: 휴대폰은 카드, 그 이상은 표 */
 .em-rt-cards{display:none;}
-@media (max-width:639px){.em-rt-table{display:none;} .em-rt-cards{display:grid;gap:8px;}}
+@media (max-width:639px){.em-rt-table{display:none;} .em-rt-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;}}
 .em-quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .em-quick .em-quick-wide{grid-column:1 / -1;}
 .em-ico svg{width:100%;height:100%;display:block;}
@@ -369,11 +369,14 @@ const serverRemote = {
   allResults: () => apiGet({ action: "allResults" }),
   resultDelete: (id) => apiPost({ action: "resultDelete", id }),
   resultUpdate: (b) => apiPost({ action: "resultUpdate", ...b }),
+  resultAi: (id) => apiPost({ action: "resultAi", id }),
   graderCheck: (b) => apiPost({ action: "graderCheck", ...b }),
   resultManual: (b) => apiPost({ action: "resultManual", ...b }),
   activityList: (params) => apiGet({ action: "activityList", ...(params || {}) }),
   reportGet: (studentId, subject) => apiGet({ action: "reportGet", studentId, ...(subject ? { subject } : {}) }),   // subject 가 있으면 과목별 리포트
   reportRequest: (studentId, subject) => apiPost({ action: "reportRequest", ...(studentId ? { studentId } : {}), ...(subject ? { subject } : {}) }),
+  repSelSet: (ids, notes, on) => apiPost({ action: "repSelSet", ids: ids || [], notes: notes || [], on: !!on }),
+  repSubjSet: (code, subject) => apiPost({ action: "repSubjSet", code, subject: subject || "" }),
   workerKeySet: (key) => apiPost({ action: "workerKeySet", key }),
   genApiGet: () => apiPost({ action: "genApiGet" }),
   genApiSet: (cfg) => apiPost({ action: "genApiSet", ...cfg }),
@@ -455,6 +458,8 @@ const localBase = {
   async resultDelete() { return { ok: false, error: "sh_local" }; },
   async reportGet() { return { ok: false, error: "no_report" }; },
   async reportRequest() { return { ok: false, error: "sh_local" }; },
+  async repSelSet() { return { ok: false, error: "sh_local" }; },
+  async repSubjSet() { return { ok: false, error: "sh_local" }; },
   async workerKeySet() { return { ok: false, error: "sh_local" }; },
   async genApiGet() { return { ok: false, error: "sh_local" }; },
   async genApiSet() { return { ok: false, error: "sh_local" }; },
@@ -469,6 +474,7 @@ const localBase = {
   async jobList() { return { ok: true, jobs: [] }; },
   async textbookGet() { return { ok: true, items: [] }; },
   async resultUpdate() { return { ok: false, error: "offline" }; },
+  async resultAi() { return { ok: false, error: "offline" }; },
 };
 /* 서버 없는(로컬) 모드: serverRemote 에만 있는 메서드를 불러도 크래시 대신 offline 오류를 돌려준다 */
 const localRemote = new Proxy(localBase, { get: (t, k) => (k in t ? t[k] : async () => ({ ok: false, error: "offline" })) });
@@ -481,6 +487,8 @@ const ERR = {
   bad_key: "이 시험지를 고칠 권한이 없습니다. (다른 기기에서 만든 코드)",
   too_big: "시험지가 너무 큽니다. 문제 수를 줄여 주세요.",
   busy: "서버가 바쁩니다. 잠시 후 다시 시도해 주세요.",
+  changed: "그 사이 채점 결과가 바뀌었어요. 창을 닫고 다시 열어 주세요.",
+  has_subject: "이 시험지는 이미 과목이 있어요.",
   gen_empty: "만든 문제가 모두 정답 검증에서 걸러졌습니다. 범위를 더 구체적으로 적거나 참고 자료를 넣어 다시 시도해 주세요.",
   report_limit: "오늘은 문항 신고를 더 할 수 없습니다(하루 20건).",
   timeout: "서버 응답이 너무 늦습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.",
@@ -538,7 +546,7 @@ const ERR = {
   self_disable: "자기 계정은 정지할 수 없습니다.",
   already_setup: "이미 관리자가 있습니다. 로그인해 주세요.",
   no_report: "아직 리포트가 없습니다.",
-  no_results: "응시 기록이 있어야 리포트를 만들 수 있습니다.",
+  no_results: "응시 기록이 있어야 리포트를 만들 수 있습니다(리포트에서 뺀 기록은 세지 않아요).",
   not_open: "아직 응시 시작 전입니다.",
   closed: "응시가 마감된 시험지입니다.",
   /* 서버(worker/src/index.js) 가 내는 나머지 코드 */
@@ -621,22 +629,38 @@ function assignStatus(a) {
   return { t: "열림", tone: "accent", open: true };
 }
 const assignDeadline = (a) => a.dueAt || a.closeAt || 0;
+/* 과목 계열(2026-12-05 분석 리포트 과목 칸): 세부 과목 이름 → 국어·영어·수학·과학·사회·한국사·기타. 서버 worker/src/lib/subj.js 와 같은 규칙 */
+const SUBJ_FAMS = ["국어", "영어", "수학", "과학", "사회", "한국사", "기타"];
+const SUBJ_FAM_RE = [["기타", /중국어|일본어|외국어|독일어|프랑스어|스페인어|러시아어|아랍어|베트남어|한문/], ["영어", /영어|영문|영미|english/i], ["한국사", /한국사|^국사/], ["국어", /(?<![중외])국어|문학|독서|화법|작문|언어\s*와?\s*매체|문법/], ["수학", /수학|대수|미적분|확률|통계|기하|산수/], ["과학", /과학|물리|화학|생명|생물|지구|역학|에너지|전자기|양자|세포|물질대사|천문/], ["사회", /사회|지리|세계사|동아시아사|역사|경제|정치|법과|윤리|사문|사탐/]];   // 위에서부터 먼저 맞는 것(제2외국어 → 기타, 영어 독해와 작문 → 영어)
+const subjKeyOf = (v) => String(v || "").replace(/\|/g, "").trim().slice(0, 20).trim() || "기타";   // 서버 repSubject 와 같은 규칙, 비면 '기타'
+const subjFamily = (v) => { const s = subjKeyOf(v); if (s === "기타") return "기타"; const hit = SUBJ_FAM_RE.find(([, re]) => re.test(s)); return hit ? hit[0] : "기타"; };
+const subjGuess = (title) => { const t = String(title || ""); const hit = SUBJ_FAM_RE.find(([, re]) => re.test(t)); return hit && hit[0] !== "기타" ? hit[0] : ""; };   // 제목으로 과목 추천(확정은 사용자)
+/* 분석 리포트에 쓸 기록(2026-12-05 '리포트에 넣을 기록 고르기'): 서버 studentResults 의 sel = {x:[빼 둔 결과 id], xn:[빼 둔 오답노트 이름], s:{시험지 코드: 고른 과목}}.
+   반환 quizzes 는 고른 과목을 덮어쓴 사본, items·notes 는 keepAll 이 아니면 뺀 기록을 걸러 낸 것(선생님 화면은 keepAll: 숫자는 다 넣고 흐리게만) */
+function repView(detail, keepAll) {
+  const sel = (detail && detail.sel) || {}, xs = new Set((sel.x || []).map(String)), xn = new Set((sel.xn || []).map(String)), ov = sel.s || {};
+  const quizzes = {}; Object.entries((detail && detail.quizzes) || {}).forEach(([c, q]) => { quizzes[c] = ov[c] ? { ...q, subject: ov[c] } : q; });
+  const allItems = (detail && detail.items) || [], allNotes = (detail && detail.notes) || [];
+  const offItem = (it) => xs.has(String(it.id)), offNote = (n) => xn.has(String(n.name));
+  return { quizzes, items: keepAll ? allItems : allItems.filter((it) => !offItem(it)), notes: keepAll ? allNotes : allNotes.filter((n) => !offNote(n)), allItems, allNotes, offItem, offNote, report: detail && detail.report };
+}
 /* 기록을 과목·태그별로 집계 (quizzes: 서버가 준 code → {subject, tags:{문항id:[태그]}})
    notes: 사진 오답노트(서버 shStatNote). 시험지 전체를 찍은 것(full)만 정답률·평균에 넣고(맞은 수 = 문항 수 − 틀린 수),
    틀린 문제만 찍은 것은 정답률을 왜곡하니 '오답노트에서 틀린 단원'(noteTopics)으로만 센다. 리포트(파이썬 report_stats)와 같은 계산 */
-function aggregateResults(items, quizzes, notes) {
+function aggregateResults(items, quizzes, notes, group) {   // group: 과목 이름 → 묶을 칸 이름(분석 리포트 과목 칸: 계열·세부 과목). 없으면 과목 이름 그대로(리포트 파이썬과 같음)
+  const gk = (v) => { const k = String(v || "").trim(); return group ? group(k) : k || "(과목 없음)"; };
   const bySub = {}, byTag = {}, topics = {};
   const addTag = (tag, ok) => { const g = (byTag[tag] = byTag[tag] || { c: 0, t: 0 }); g.t++; if (ok) g.c++; };
   (items || []).forEach((it) => {
     const q = (quizzes || {})[it.code] || {};
-    const sub = String(q.subject || "").trim() || "(과목 없음)";
+    const sub = gk(q.subject);
     const s = (bySub[sub] = bySub[sub] || { c: 0, t: 0, n: 0 });
     s.c += it.score; s.t += it.total; s.n++;
     if (Array.isArray(it.detail) && q.tags) it.detail.forEach((d) => (q.tags[d.q] || []).forEach((tag) => addTag(tag, d.ok)));
   });
   (notes || []).forEach((n) => {
     if (!n.full) { (n.items || []).forEach((x) => { if (x.t && !x.ok) topics[x.t] = (topics[x.t] || 0) + 1; }); return; }
-    const s = (bySub[n.subject || "(과목 없음)"] = bySub[n.subject || "(과목 없음)"] || { c: 0, t: 0, n: 0 });
+    const nk = gk(n.subject), s = (bySub[nk] = bySub[nk] || { c: 0, t: 0, n: 0 });
     s.c += n.total - n.wrong; s.t += n.total; s.n++;
     (n.items || []).forEach((x) => { if (x.t) addTag(x.t, x.ok); });
   });
@@ -671,7 +695,12 @@ function weakPoints(src, o) {
       subj = rank.length && (rank.length === 1 || cnt[rank[0]] > 2 * cnt[rank[1]]) ? rank[0] : "";
     }
   }
-  if (subj) { items = items.filter((it) => subjOf(it) === subj); notes = notes.filter((n) => String(n.subject || "").trim() === subj); }
+  if (subj) {   // 같은 계열이면 같은 과목으로(모달 '수학' ↔ 시험지 '공통수학'). '기타' 계열은 이름이 같을 때만(정보·음악이 섞이지 않게)
+    // 과학·사회는 세부 과목끼리 내용이 달라(물리↔화학) 이름이 같을 때만, 계열 이름('과학')을 골랐으면 계열 전체
+    const fam = subjFamily(subj), wide = fam !== "기타" && (["국어", "영어", "수학", "한국사"].includes(fam) || SUBJ_FAMS.includes(subjKeyOf(subj)));
+    const same = (s) => (wide ? subjFamily(s) === fam : subjKeyOf(s) === subjKeyOf(subj));
+    items = items.filter((it) => same(subjOf(it))); notes = notes.filter((n) => same(n.subject));
+  }
   const agg = aggregateResults(items, quizzes, notes);
   const out = [];
   const add = (k, why) => { const t = String(k || "").replace(/\s+/g, " ").trim().slice(0, 40); if (t && !out.some((x) => x.k === t)) out.push({ k: t, why }); };
@@ -855,7 +884,7 @@ function QCardText({ text, suffix, svg }) {
 }
 const QTYPE_KO = { mc: "객관식", short: "주관식", essay: "서술형" };
 const DEFAULT_OPTS = () => ["", "", "", "", ""];   // 새 문항의 보기는 5개
-const normAns = (t) => String(t || "").trim().toLowerCase().replace(/\s+/g, "").replace(/[.。]$/, "");
+const normAns = (t) => String(t || "").replace(/[\p{Cf}\u115f\u1160\u3164\uffa0]/gu, "").trim().toLowerCase().replace(/\s+/g, "").replace(/[.。]$/, "");
 const maxMulti = (n) => Math.max(1, Math.floor(n / 2));   // 복수 정답은 보기 수의 절반까지
 /* 편집 화면은 공용 보기 없이 문항마다 보기를 가진다. 옛 시험지(공용 보기 사용)는 열 때 문항별 보기로 복사한다 */
 const withOwnOptions = (exam) => ({ ...exam, questions: exam.questions.map((q) => (q.options || (q.type && q.type !== "mc") ? q : { ...q, options: exam.options.some((o) => o.trim()) ? [...exam.options] : DEFAULT_OPTS() })) });
@@ -993,6 +1022,8 @@ function qSig(q, shared) {
 }
 /* 분석 리포트 기록 한 건 → 결과 화면에 넣을 run·result. src 는 quizReview 로 받은 지금 시험지(없으면 점수만).
    보기 순서는 원본 그대로(v:2 기록의 m 은 원본 번호), 문항 순서는 응시 때 순서(detail 순서). 시험지에서 지워진 문항은 빼고 수를 센다 */
+/* 서버 채점 표시(2026-12-05): g = w(AI 채점 중)·n(AI 못 함, 선생님 대기)·o/p/x(AI 판정), w = 이유, hm = 선생님이 고침 */
+const gradeMark = (d) => (d && typeof d.g === "string" ? { g: d.g, why: typeof d.w === "string" ? d.w : "", hm: !!d.hm } : d && d.hm ? { hm: true } : {});
 function pastResult(it, src) {
   const det = Array.isArray(it.detail) ? it.detail : [];
   const wrongN = det.length ? det.filter((d) => !d.ok && !d.p).length : Math.max(0, (Number(it.total) || 0) - (Number(it.score) || 0));   // 문항 기록이 없는 옛 기록은 점수로
@@ -1011,7 +1042,7 @@ function pastResult(it, src) {
     if (changed) meta.changed++;
     const n = (q.options || []).length;
     const mine = meta.noMine ? [] : (Array.isArray(d.m) ? d.m : []).filter((x) => Number.isInteger(x) && x >= 0 && x < n);
-    result.rows.push({ q, mine, ok: !!d.ok, pending: !!d.p, changed, ...(q.type === "short" || q.type === "essay" ? { typed: String(d.t || "") } : {}) });
+    result.rows.push({ q, mine, ok: !!d.ok, pending: !!d.p, changed, ...gradeMark(d), ...(q.type === "short" || q.type === "essay" ? { typed: String(d.t || "") } : {}) });
   });
   if (!result.rows.length) meta.scoreOnly = true;
   base.questions = result.rows.map((r) => r.q);
@@ -1566,12 +1597,13 @@ function useHomeData(user, mode) {
       const [res, sh, asg] = await Promise.all([remote().studentResults(user.id), shOn ? remote().shList() : Promise.resolve(null), remote().assignList()]);
       if (!alive) return;
       const items = res.ok ? res.items : [];
-      const ov = res.ok ? aggregateResults(items, res.quizzes, res.notes).overall : null;   // 과목별 정답률과 같은 계산(사이트 기록 + 시험지 전체 오답노트)
+      const rv = res.ok ? repView(res) : null;   // 분석 리포트에서 뺀 기록은 평균에서도 뺀다(분석 리포트 화면과 같은 숫자)
+      const ov = rv ? aggregateResults(rv.items, rv.quizzes, rv.notes).overall : null;   // 과목별 정답률과 같은 계산(사이트 기록 + 시험지 전체 오답노트)
       const avg = ov ? ov.pct : null;
       const ws = sh && sh.ok ? sh.worksheets : null;
       const mine = asg && asg.ok ? asg.mine : [];
       homeCache = {
-        uid: user.id, err: !res.ok, latest: items[0] || null, avg, count: items.length,
+        uid: user.id, err: !res.ok, latest: items[0] || null, avg, count: rv ? rv.items.length : 0,
         shOn, repOn: user.role === "admin" || !!user.repOn, pending: ws ? ws.reduce((s, w) => s + (w.pending || 0), 0) : 0, shErr: sh && !sh.ok ? sh.error : null,
         processing: ws ? ws.filter((w) => w.status !== "done" && w.status !== "needs_confirm").length : 0,
         rep: res.ok ? res.report : null,
@@ -1690,8 +1722,8 @@ function TrendChart({ items, notes }) {
 }
 
 /* ── 과목별 정답률 · 취약 태그 ─────────────────── */
-function BreakdownChart({ items, quizzes, notes }) {
-  const agg = aggregateResults(items, quizzes, notes);
+function BreakdownChart({ items, quizzes, notes, group, title }) {   // group: 과목 칸 묶기(분석 리포트: 전체=계열, 계열 안=세부 과목)
+  const agg = aggregateResults(items, quizzes, notes, group);
   if (!agg.subs.length && !agg.noteTopics.length) return null;
   const Bar = ({ label, pct, n }) => (
     <div style={{ marginBottom: 9 }}>
@@ -1705,7 +1737,7 @@ function BreakdownChart({ items, quizzes, notes }) {
   const onlyNone = agg.subs.length === 1 && agg.subs[0].k === "(과목 없음)";
   return (
     <Card style={{ marginBottom: 14 }}>
-      {agg.subs.length > 0 && <div style={{ fontSize: 14.5, fontWeight: 700, marginBottom: 8 }}>과목별 정답률</div>}
+      {agg.subs.length > 0 && <div style={{ fontSize: 14.5, fontWeight: 700, marginBottom: 8 }}>{title || "과목별 정답률"}</div>}
       {agg.subs.map((s) => <Bar key={s.k} label={s.k} pct={s.pct} n={s.n} />)}
       {agg.tags.length > 0 && (
         <>
@@ -1827,7 +1859,7 @@ function AssignModal({ exam, onClose, flash }) {
 }
 
 /* ── 홈: 알림(워커가 끝낸 일) ───────────────────── */
-const NOTE_ICON = { gen: "ai", note: "book", report: "book", perm: "book", admin: "book", assign: "book" };
+const NOTE_ICON = { gen: "ai", note: "book", report: "book", perm: "book", admin: "book", assign: "book", repsel: "book" };
 /* 알림 본문 다듬기: PC 가 보낸 오류 원문(터미널 색 코드 "[0m"·Cloudflare 주소)은 사람이 읽을 한 줄로 바꾸고 원문은 '원문 보기'로 펼친다 */
 const ANSI_RE = /\x1b\[[0-9;]*m|\x1b\[[0-9;]*$|\[[0-9;]+m/g;   // 색 코드(ESC 가 빠진 "[0m"·끝에서 잘린 것 포함), "[m]" 같은 대괄호 낱말은 그대로
 function noteBrief(body) {
@@ -2727,7 +2759,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
   const sugIdx = pickTextbook(tbs, subject || scope, sc.grade);
   const tbIdx = tbSel === "auto" ? sugIdx : tbSel === "none" ? -1 : Number(tbSel);
   const textbook = tbIdx >= 0 && tbs[tbIdx] ? tbLabel(tbs[tbIdx]) : "";
-  const weakList = useMemo(() => (weakOn && weakSrc && weakSrc !== "err" ? weakPoints(weakSrc, { subject: subject || "", scope: scope.trim() }) : []), [weakOn, weakSrc, subject, scope]);
+  const weakList = useMemo(() => (weakOn && weakSrc && weakSrc !== "err" ? weakPoints(repView(weakSrc), { subject: subject || "", scope: scope.trim() }) : []), [weakOn, weakSrc, subject, scope]);
   const weakPick = weakOn ? weakList.filter((x) => !weakOff[x.k]).map((x) => x.k) : [];
   const run = async () => {
     if (busy || reading || (!scopeOrFiles() && !(mode === "pro" && photos.length))) return;
@@ -3921,9 +3953,9 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
 function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, toast, onMyResults, onStudy, loggedIn, resultId, canNote, onMakeNote, saveState, onResend, onRemake, onBack, backLabel, readOnly }) {
   const [reported, setReported] = useState({});   // 문항 id → 신고함
   const report = async (qid) => {
-    const pick = window.prompt("어떤 문제가 있나요? 번호를 적어 주세요.\n1 정답이 틀린 것 같아요\n2 문제나 보기에 오류가 있어요\n3 기타", "1");
+    const pick = window.prompt("어떤 문제가 있나요? 번호를 적어 주세요.\n1 정답이 틀린 것 같아요\n2 문제나 보기에 오류가 있어요\n3 기타\n4 채점 결과가 이상해요", "1");
     if (pick === null) return;
-    const reason = { 1: "answer", 2: "broken", 3: "other" }[String(pick).trim()] || "other";
+    const reason = { 1: "answer", 2: "broken", 3: "other", 4: "grade" }[String(pick).trim()] || "other";
     const r = await remote().itemReport(run.code, qid, reason);
     if (!r.ok) return flash(errMsg(r));
     setReported((x) => ({ ...x, [qid]: true }));
@@ -3998,7 +4030,7 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
       </div>}
 
       <div style={{ display: "grid", gap: 12 }}>
-        {rows.map(({ q, mine, ok, typed: t, pending, changed }, ri) => {
+        {rows.map(({ q, mine, ok, typed: t, pending, changed, g, why, hm }, ri) => {
           const qi = result.rows.findIndex((r) => r.q.id === q.id);
           const textQ = q.type === "short" || q.type === "essay";
           const prevQ = ri > 0 ? rows[ri - 1].q : null;
@@ -4008,12 +4040,15 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
             <Card style={{ padding: 16, borderColor: ok ? C.line : C.badSoft }}>
               <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
                 <span style={{ fontSize: 14.5, fontWeight: 700, color: C.accent }}>{rnums[qi]}번</span>
-                <Badge tone={pending ? "warn" : ok ? "good" : "bad"}>{pending ? "채점 대기 (서술형)" : ok ? "정답" : "오답"}</Badge>
+                <Badge tone={pending || (g === "p" && !hm) ? "warn" : ok ? "good" : "bad"}>{pending ? (g === "w" ? "AI 채점 중…" : q.type === "essay" ? "채점 대기 (서술형)" : "채점 대기") : g === "p" && !hm ? "부분 (0점)" : ok ? "정답" : "오답"}</Badge>
+                {!hm && (g === "o" || g === "p" || g === "x") && <Badge>AI 채점</Badge>}
+                {hm && <Badge>선생님 채점</Badge>}
                 {textQ && <Badge>{QTYPE_KO[q.type]}</Badge>}
                 {changed && <Badge tone="warn">응시 뒤 고쳐짐</Badge>}
                 <SrcPill src={q.src} />
               </div>
               <QCardText text={branchText(q.text, rnums[qi])} svg={q.svg} />
+              {!hm && why && (g === "o" || g === "p" || g === "x" || g === "n") && <p style={{ fontSize: 13.5, color: C.sub, margin: "0 0 8px", lineHeight: 1.5 }}>{g === "n" ? why : `AI 채점 이유: ${why}`}{g !== "n" && loggedIn && run.code && !readOnly ? " · 이상하면 아래 '신고'에서 4번(채점 결과가 이상해요)" : ""}</p>}
               {textQ && (
                 <div style={{ display: "grid", gap: 8, marginBottom: 6 }}>
                   <div style={{ padding: "10px 12px", border: `1px solid ${pending ? C.line : ok ? C.good : C.bad}`, background: pending ? C.field : ok ? C.goodSoft : C.badSoft, borderRadius: 10, fontSize: 15, whiteSpace: "pre-wrap" }}><span style={{ fontSize: 12.5, color: C.sub, display: "block" }}>내 답</span>{t || "(비어 있음)"}</div>
@@ -4581,7 +4616,7 @@ function ResultEditModal({ item, onClose, onSaved, flash }) {
   const qOf = (id) => ((quiz && quiz.questions) || []).find((q) => q.id === id);
   const save = async () => {
     setBusy(true);
-    const r = await remote().resultUpdate(rows ? { id: item.id, detail: rows } : { id: item.id, score: Math.max(0, Math.min(item.total, parseInt(score, 10) || 0)) });
+    const r = await remote().resultUpdate(rows ? { id: item.id, detail: rows, seen: (item.detail || []).map((d) => [String(d.q), d.g || ""]) } : { id: item.id, score: Math.max(0, Math.min(item.total, parseInt(score, 10) || 0)) });
     setBusy(false);
     if (!r.ok) return flash(errMsg(r));
     onSaved({ ...item, score: r.score, total: r.total || item.total, detail: rows || item.detail });
@@ -4633,6 +4668,7 @@ function ResultEditModal({ item, onClose, onSaved, flash }) {
                   <div style={{ fontSize: 12.5, color: C.sub, marginTop: 6 }}>
                     {textQ ? (q.type === "short" ? `정답 ${String(q.answerText || "").split("|").join(" / ")}` : "서술형 · 정답/오답 배지를 눌러 채점") : `고른 답 ${d.m && d.m.length ? d.m.map((k) => mark(k)).join("") : "없음"}${answers.length ? ` · 정답 ${answers.map((k) => mark(k)).join("")}` : ""} · 배지를 누르면 정오를 직접 바꿉니다`}
                   </div>
+                  {(d.g || d.hm) && <div style={{ fontSize: 12.5, color: d.hm ? C.sub : C.warn, marginTop: 4, lineHeight: 1.5 }}>{d.hm ? "선생님 채점(고친 값이 AI 보다 우선)" : d.g === "w" ? "AI 채점 중" : d.g === "n" ? (d.w || "AI 채점을 못 함") : `AI 채점: ${{ o: "맞음", p: "부분(0점)", x: "틀림" }[d.g] || ""}${d.w ? " · " + d.w : ""}`}</div>}
                 </div>
               );
             })}
@@ -5049,14 +5085,18 @@ function AdminScreen({ onBack, toast, flash, lite, user, onOpenExam, onCopyExam 
 
 /* 결과 표 + 리포트 (선생·관리자가 학생을 볼 때, 학생이 자기 기록을 볼 때 공용) */
 /* onOpen(it): 줄(휴대폰은 카드 전체)을 누르면 그 응시의 결과 화면을 다시 연다 */
-function ResultsTable({ items, onNote, overall, onOpen }) {
+/* offOf: 리포트에서 뺀 기록(흐리게) · onToggle: 본인 화면의 '리포트에 넣기' 스위치 · teacher: 선생님 화면(뺀 기록도 숫자에 넣음) · subjCell: 과목 없는 시험지에 과목 붙이기 */
+function ResultsTable({ items, onNote, overall, onOpen, offOf, onToggle, toggleBusy, teacher, subjCell }) {
   if (!items.length) return <p style={{ color: C.sub, fontSize: 14.5 }}>아직 응시 기록이 없습니다.</p>;
+  const isOff = (it) => !!(offOf && offOf(it));
+  const inc = teacher ? items : items.filter((it) => !isOff(it)), offN = items.length - inc.length;
   /* 평균 정답률 = 맞은 문항 합 ÷ 문항 합(과목별 정답률·홈과 같은 계산). overall 을 받으면 시험지 전체 오답노트까지 넣은 값 */
-  const sc = items.reduce((a, r) => ({ c: a.c + r.score, t: a.t + r.total }), { c: 0, t: 0 });
+  const sc = inc.reduce((a, r) => ({ c: a.c + r.score, t: a.t + r.total }), { c: 0, t: 0 });
   const avg = overall ? overall.pct : sc.t ? Math.round((sc.c / sc.t) * 100) : 0;
+  const offTag = (it) => (isOff(it) ? <span style={{ color: C.sub }}>{teacher ? " · 학생이 리포트에서 뺌" : " · 리포트에서 뺌"}</span> : null);
   return (
     <>
-      <p style={{ fontSize: 14.5, color: C.sub, margin: "0 0 8px" }}>{items.length}회 응시 · 평균 정답률 {avg}%</p>
+      <p style={{ fontSize: 14.5, color: C.sub, margin: "0 0 8px" }}>{inc.length}회 응시{offN ? ` (뺀 ${offN}회 제외)` : ""} · 평균 정답률 {avg}%</p>
       {/* 휴대폰: 한 줄 카드(점수가 잘리지 않게) */}
       <div className="em-rt-cards">
         {items.map((it) => {
@@ -5065,10 +5105,11 @@ function ResultsTable({ items, onNote, overall, onOpen }) {
           return (
             <div key={it.id} className={onOpen ? "em-rt-open" : undefined} role={onOpen ? "button" : undefined} tabIndex={onOpen ? 0 : undefined} aria-label={onOpen ? `${it.title || it.code} ${fmtDate(it.at)} 결과 보기` : undefined}
               onClick={onOpen ? () => onOpen(it) : undefined} onKeyDown={onOpen ? (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); onOpen(it); } } : undefined}
-              style={{ display: "flex", alignItems: "center", gap: 10, background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: "10px 14px", cursor: onOpen ? "pointer" : undefined }}>
+              style={{ display: "flex", alignItems: "center", gap: 10, background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: "10px 14px", cursor: onOpen ? "pointer" : undefined, opacity: isOff(it) ? 0.5 : 1 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 15, fontWeight: 700, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.title || it.code}</div>
-                <div style={{ fontSize: 12.5, color: C.sub, marginTop: 2 }}>{fmtDate(it.at)} · {fmtRunTime(it)}{wait ? ` · 채점 대기 ${wait}` : ""}{canNote && <> · <TextBtn onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); onNote(it.id); }} style={{ fontSize: 12.5, padding: 0, minHeight: 0 }}>오답노트</TextBtn></>}</div>
+                <div style={{ fontSize: 12.5, color: C.sub, marginTop: 2 }}>{fmtDate(it.at)} · {fmtRunTime(it)}{wait ? ` · 채점 대기 ${wait}` : ""}{canNote && <> · <TextBtn onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); onNote(it.id); }} style={{ fontSize: 12.5, padding: 0, minHeight: 0 }}>오답노트</TextBtn></>}{offTag(it)}</div>
+                {(onToggle || (subjCell && subjCell(it))) && <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 4 }}>{onToggle && <RepToggle on={!isOff(it)} onClick={() => onToggle(it)} disabled={toggleBusy} label={it.title || it.code} />}{subjCell && subjCell(it)}</div>}
               </div>
               <div style={{ fontSize: 18, fontWeight: 800, color: it.score === it.total ? C.good : C.ink, flex: "0 0 auto" }}>{it.score}<span style={{ fontSize: 13, color: C.sub, fontWeight: 600 }}>/{it.total}</span></div>
               {onOpen && <span aria-hidden="true" style={{ color: C.sub, fontSize: 20, lineHeight: 1, flex: "0 0 auto" }}>›</span>}
@@ -5078,9 +5119,10 @@ function ResultsTable({ items, onNote, overall, onOpen }) {
       </div>
       <Card style={{ padding: 8 }} className="em-rt-table">
         <div className="em-tbl-wrap"><table className="em-tbl" style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-          <thead><tr>{["때", "시험지", "점수", "시간"].concat(onNote || onOpen ? [""] : []).map((h, i) => <th key={i} style={{ textAlign: "left", padding: "6px 8px", color: C.sub, fontWeight: 600, borderBottom: `1px solid ${C.line}` }}>{h}</th>)}</tr></thead>
+          <thead><tr>{["때", "시험지", "점수", "시간"].concat(onToggle ? ["리포트"] : []).concat(onNote || onOpen ? [""] : []).map((h, i) => <th key={i} style={{ textAlign: "left", padding: "6px 8px", color: C.sub, fontWeight: 600, borderBottom: `1px solid ${C.line}` }}>{h}</th>)}</tr></thead>
           <tbody>{items.map((it) => (
-            <tr key={it.id} className={onOpen ? "em-rt-open" : undefined} onClick={onOpen ? () => onOpen(it) : undefined} style={onOpen ? { cursor: "pointer" } : undefined}><td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{fmtDate(it.at)}</td><td className="em-wrap" style={{ padding: "6px 8px" }}>{it.title || it.code}</td><td style={{ padding: "6px 8px", whiteSpace: "nowrap", fontWeight: 700, color: it.score === it.total ? C.good : C.ink }}>{it.score}/{it.total}{Array.isArray(it.detail) && it.detail.some((d) => d.p) ? <span style={{ fontWeight: 500, color: C.warn, fontSize: 12.5 }}> · 대기 {it.detail.filter((d) => d.p).length}</span> : null}</td><td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{fmtRunTime(it)}</td>
+            <tr key={it.id} className={onOpen ? "em-rt-open" : undefined} onClick={onOpen ? () => onOpen(it) : undefined} style={{ cursor: onOpen ? "pointer" : undefined, opacity: isOff(it) ? 0.5 : 1 }}><td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{fmtDate(it.at)}</td><td className="em-wrap" style={{ padding: "6px 8px" }}>{it.title || it.code}{offTag(it)}{subjCell && subjCell(it) && <div style={{ marginTop: 3 }}>{subjCell(it)}</div>}</td><td style={{ padding: "6px 8px", whiteSpace: "nowrap", fontWeight: 700, color: it.score === it.total ? C.good : C.ink }}>{it.score}/{it.total}{Array.isArray(it.detail) && it.detail.some((d) => d.p) ? <span style={{ fontWeight: 500, color: C.warn, fontSize: 12.5 }}> · 대기 {it.detail.filter((d) => d.p).length}</span> : null}</td><td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{fmtRunTime(it)}</td>
+              {onToggle && <td style={{ padding: "2px 6px", whiteSpace: "nowrap" }}><RepToggle on={!isOff(it)} onClick={() => onToggle(it)} disabled={toggleBusy} label={it.title || it.code} /></td>}
               {(onNote || onOpen) && <td style={{ padding: "4px 6px", whiteSpace: "nowrap" }}>{onOpen && <TextBtn onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); onOpen(it); }} style={{ fontSize: 13 }}>결과 보기</TextBtn>}{onNote && Array.isArray(it.detail) && it.detail.some((d) => !d.ok && !d.p) && <TextBtn onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); onNote(it.id); }} style={{ fontSize: 13 }}>오답노트</TextBtn>}</td>}
             </tr>
           ))}</tbody>
@@ -5285,38 +5327,137 @@ function WrongRemakeModal({ items, studentId, user, onClose, onPractice, onSave,
   );
 }
 
-/* 분석 리포트 과목별 보기: 응시 기록을 시험지 과목으로 나눠, 고른 과목만 그래프·표·추천에 보여 준다(2과목 이상일 때만 표시, 이 기기에 기억) */
-function useSubjectFilter(detail) {
-  const [subj, setSubjRaw] = useState(() => { try { return localStorage.getItem(LS_PREFIX + "repSubj") || "all"; } catch (e) { return "all"; } });
-  const setSubj = (v) => { setSubjRaw(v); try { localStorage.setItem(LS_PREFIX + "repSubj", v); } catch (e) {} };
-  const all = (detail && detail.items) || [];
-  /* 과목 이름 맞춤: 서버(repSubject·SUBJ_SQL)와 같은 규칙 — "|" 빼고 앞뒤 공백 빼고 20자, 비면 "기타" */
-  const subjKey = (v) => String(v || "").replace(/\|/g, "").trim().slice(0, 20).trim() || "기타";
-  const subOf = (it) => subjKey((((detail && detail.quizzes) || {})[it.code] || {}).subject);
-  const allNotes = (detail && detail.notes) || [];   // 사진 오답노트(같은 통계에 포함)
-  const counts = {}; all.forEach((it) => { const k = subOf(it); counts[k] = (counts[k] || 0) + 1; });
-  allNotes.forEach((n) => { const k = subjKey(n.subject); counts[k] = (counts[k] || 0) + 1; });
-  const subs = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
-  const cur = subj !== "all" && counts[subj] ? subj : "all";
-  const items = cur === "all" ? all : all.filter((it) => subOf(it) === cur);
-  const notes = cur === "all" ? allNotes : allNotes.filter((n) => subjKey(n.subject) === cur);
-  const bar = subs.length >= 2 ? (
-    <div style={{ margin: "0 0 14px" }}>
-      <div style={{ fontSize: 13.5, color: C.sub, margin: "0 0 6px" }}>과목별 보기</div>
-      <Seg value={cur} onChange={setSubj} items={[["all", `전체 ${all.length + allNotes.length}`], ...subs.map((k) => [k, `${k} ${counts[k]}`])]} />
+/* 분석 리포트 보기(2026-12-05): 기간 칩 + 과목 계열 칩(국어·영어·수학·과학·사회·한국사·기타) → 계열 안 세부 과목 칩(2개 이상일 때).
+   '리포트에 넣기'를 끈 기록(서버 sel)은 숫자·그래프·추천에서 빼고 표에는 흐리게 남긴다. keepAll(선생님 화면)이면 숫자엔 다 넣고 흐리게만.
+   own: 본인 화면이면 { setDetail, flash } → 넣기/빼기·과목 붙이기·한꺼번에 빼기를 여기서 한다. 기간·과목은 이 기기에 기억 */
+const repTermStart = (now) => { const d = new Date(now), y = d.getFullYear(), m = d.getMonth(); return (m >= 2 && m < 7 ? new Date(y, 2, 1) : m >= 7 ? new Date(y, 7, 1) : new Date(y - 1, 7, 1)).getTime(); };   // 1학기 3~7월, 2학기 8~2월
+function useSubjectFilter(detail, keepAll, own) {
+  const lsGet = (k, d) => { try { return localStorage.getItem(LS_PREFIX + k) || d; } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(LS_PREFIX + k, v); } catch (e) {} };
+  const [subj, setSubjRaw] = useState(() => lsGet("repSubj", "all"));
+  const [period, setPeriodRaw] = useState(() => lsGet("repPeriod", "all"));
+  const [selBusy, setSelBusy] = useState(false);
+  const setSubj = (v) => { setSubjRaw(v); lsSet("repSubj", v); };
+  const setPeriod = (v) => { setPeriodRaw(v); lsSet("repPeriod", v); };
+  const v = repView(detail, keepAll);
+  const since = period === "4w" ? Date.now() - 28 * 864e5 : period === "term" ? repTermStart(Date.now()) : 0;
+  const inP = (at) => !since || (Number(at) || 0) >= since;
+  const subOf = (it) => subjKeyOf((v.quizzes[it.code] || {}).subject);
+  const rowsP = v.allItems.filter((it) => inP(it.at)), notesP = v.allNotes.filter((n) => inP(n.at));
+  const incI = keepAll ? rowsP : rowsP.filter((it) => !v.offItem(it)), incN = keepAll ? notesP : notesP.filter((n) => !v.offNote(n));
+  const famCnt = {}, subCnt = {};
+  const tally = (k) => { const f = subjFamily(k); famCnt[f] = (famCnt[f] || 0) + 1; const m = (subCnt[f] = subCnt[f] || {}); m[k] = (m[k] || 0) + 1; };
+  incI.forEach((it) => tally(subOf(it))); incN.forEach((n) => tally(subjKeyOf(n.subject)));
+  const [f0, s0] = String(subj).split("|");
+  const fam = f0 !== "all" && famCnt[f0] ? f0 : "all";
+  const subs = fam === "all" ? [] : Object.keys(subCnt[fam]).sort((a, b) => subCnt[fam][b] - subCnt[fam][a] || a.localeCompare(b));
+  const subName = fam !== "all" && s0 && subCnt[fam][s0] && subs.length >= 2 ? s0 : "";
+  const match = (k) => fam === "all" || (subjFamily(k) === fam && (!subName || k === subName));
+  const rows = rowsP.filter((it) => match(subOf(it))), noteRows = notesP.filter((n) => match(subjKeyOf(n.subject)));
+  const items = incI.filter((it) => match(subOf(it))), notes = incN.filter((n) => match(subjKeyOf(n.subject)));
+  const group = fam === "all" ? (k) => subjFamily(k) : (k) => subjKeyOf(k);   // 전체 = 계열별 막대, 계열 안 = 세부 과목별 막대
+  const famList = SUBJ_FAMS.filter((f) => famCnt[f]);
+  const label = { fontSize: 13.5, color: C.sub, margin: "0 0 6px" };
+  const bar = detail ? (
+    <div style={{ margin: "0 0 14px", display: "grid", gap: 10 }}>
+      <div><div style={label}>기간</div><Seg value={period} onChange={setPeriod} items={[["all", "전체"], ["term", "이번 학기"], ["4w", "최근 4주"]]} /></div>
+      {(famList.length >= 2 || fam !== "all") && (
+        <div>
+          <div style={label}>과목</div>
+          <Seg value={fam} onChange={(f) => setSubj(f)} items={[["all", `전체 ${incI.length + incN.length}`], ...famList.map((f) => [f, `${f} ${famCnt[f]}`])]} />
+          {subs.length >= 2 && <div style={{ marginTop: 8 }}><Seg value={subName || "*"} onChange={(x) => setSubj(x === "*" ? fam : fam + "|" + x)} items={[["*", `${fam} 전체`], ...subs.map((x) => [x, `${x} ${subCnt[fam][x]}`])]} /></div>}
+        </div>
+      )}
     </div>
   ) : null;
-  const sub = cur === "all" ? "" : cur;   // 과목별 리포트에 넘길 과목('' = 전체 리포트)
+  /* 과목별 리포트 키: 세부 과목을 골랐으면 그 이름, 계열만 골랐으면 계열 이름(서버 subjMatch 가 계열 전체로 모음). 세부 과목 이름이 계열 이름과 같으면 계열로 */
+  const sub = fam === "all" ? "" : subName && !SUBJ_FAMS.includes(subName) ? subName : fam;
+  const famWide = !!(subName && SUBJ_FAMS.includes(subName));   /* 세부 칩 이름이 계열 이름과 같으면 리포트는 계열 전체로 만든다(교차 검토) */
   const srep = sub ? ((detail && detail.subjectReports) || []).find((x) => x.subject === sub) || null : null;
-  const repNote = sub ? (srep ? (srep.pending ? `${sub} 리포트를 만드는 중이에요(보통 10분 안).${srep.ready ? " 지금은 이전 리포트가 열려요." : ""}` : srep.ready ? `${sub} 리포트 · ${fmtDate(srep.updatedAt)} 기준(그 뒤 기록은 '새로 만들기'를 눌러야 반영)` : `${sub} 기록이 없어 리포트를 만들지 못했어요.`) : `${sub} 리포트는 아직 없어요. '${sub} 리포트 만들기'를 누르면 이 과목 기록만으로 따로 만들어요.`) : "";
-  return { subj: cur, sub, srep, repNote, items, notes, bar };
+  const repNote = sub ? (srep ? (srep.pending ? `${sub} 리포트를 만드는 중이에요(보통 10분 안).${srep.ready ? " 지금은 이전 리포트가 열려요." : ""}` : srep.ready ? `${sub} 리포트 · ${fmtDate(srep.updatedAt)} 기준(그 뒤 기록은 '새로 만들기'를 눌러야 반영)` : `${sub} 기록이 없어 리포트를 만들지 못했어요.`) : `${sub} 리포트는 아직 없어요. '${sub} 리포트 만들기'를 누르면 이 과목 기록만으로 따로 만들어요.`) + (famWide ? ` (과목 리포트는 '${fam}' 계열 전체 기록으로 만들어요)` : "") : "";
+  /* 리포트 요약이 '넣을 기록'을 바꾸기 전에 만든 것이면 알려 준다(서버 sel.at = 마지막으로 바꾼 때) */
+  const sel = (detail && detail.sel) || {};
+  const stale = !!(sel.at && detail && detail.report && detail.report.updatedAt && sel.at > detail.report.updatedAt);
+  const offN = v.allItems.filter(v.offItem).length + v.allNotes.filter(v.offNote).length;
+  /* 본인 화면: 넣기/빼기·과목 붙이기 */
+  const STALE_TIP = "리포트 요약은 바꾸기 전 기록 기준이에요. '리포트 새로 만들기'를 누르면 고른 기록으로 다시 만들어요.";
+  const apply = async (call, okMsg) => {
+    if (!own || selBusy) return;
+    setSelBusy(true);
+    let r; try { r = await call(); } catch (e) { r = { ok: false, error: "network" }; }
+    setSelBusy(false);
+    if (!r || !r.ok) return own.flash(r && r.error === "too_many" && r.max === 300 ? "과목을 붙일 수 있는 시험지 수(300)를 넘었어요. 다른 시험지의 붙인 과목을 먼저 지워 주세요." : r && r.error === "too_many" ? "리포트에서 뺄 수 있는 기록 수를 넘었어요. 다시 넣을 기록을 먼저 넣어 주세요." : r && r.error === "has_subject" ? "이 시험지는 이미 과목이 있어요." : errMsg(r || {}));
+    own.setDetail((d) => (d ? { ...d, sel: r.sel } : d));
+    if (okMsg) own.flash(okMsg(r));
+  };
+  const toggleItem = own ? (it) => { const off = v.offItem(it); apply(() => remote().repSelSet([it.id], [], off), () => (off ? "리포트에 다시 넣었어요." : `리포트에서 뺐어요. ${STALE_TIP}`)); } : null;
+  const toggleNote = own ? (n) => { const off = v.offNote(n); apply(() => remote().repSelSet([], [n.name], off), () => (off ? "리포트에 다시 넣었어요." : `리포트에서 뺐어요. ${STALE_TIP}`)); } : null;
+  const setQuizSubj = own ? (code, subject) => apply(() => remote().repSubjSet(code, subject), () => (subject ? `과목을 '${subject}'(으)로 붙였어요. 리포트·과목 칸이 이 과목으로 셉니다.` : "붙인 과목을 지웠어요.")) : null;
+  /* 0초(풀지 않고 낸 것, 종이 풀이 제외)·같은 시험지 두 번째부터(처음 푼 것만 남김) 기록을 한꺼번에 뺀다 */
+  const junkIds = (() => {
+    const first = {}; [...v.allItems].sort((a, b) => (a.at || 0) - (b.at || 0)).forEach((it) => { if (!(it.code in first)) first[it.code] = it.id; });
+    return v.allItems.filter((it) => !v.offItem(it) && ((!it.sec && !it.paper) || first[it.code] !== it.id)).map((it) => it.id);
+  })();
+  const dropJunk = own ? () => { if (!junkIds.length) return own.flash("뺄 0초·다시 풀기 기록이 없어요."); apply(() => remote().repSelSet(junkIds.slice(0, 200), [], false), (r) => `${r.changed || 0}건을 리포트에서 뺐어요. ${STALE_TIP}`); } : null;
+  /* 과목 없는 시험지 줄에 붙일 과목 고르기(제목으로 추천, 확정은 본인) */
+  const subjCell = own ? (it) => {
+    const orig = ((detail && detail.quizzes) || {})[it.code] || {};
+    if (String(orig.subject || "").trim() && subjKeyOf(orig.subject) !== "기타") return null;
+    const cur = (sel.s || {})[it.code] || "", guess = subjGuess(it.title || orig.title);
+    return (
+      <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        <select aria-label={`${it.title || it.code} 과목 붙이기`} value={cur} disabled={selBusy} onChange={(e) => setQuizSubj(it.code, e.target.value)}
+          style={{ fontFamily: FONT, fontSize: 12.5, padding: "3px 6px", borderRadius: 8, border: `1px solid ${C.line}`, background: C.field, color: cur ? C.ink : C.sub }}>
+          <option value="">{cur ? "과목 지우기" : "과목 없음"}</option>
+          {SUBJ_FAMS.filter((f) => f !== "기타").map((f) => <option key={f} value={f}>{f}{f === guess && !cur ? " (추천)" : ""}</option>)}
+        </select>
+        {!cur && guess && <TextBtn onClick={() => setQuizSubj(it.code, guess)} disabled={selBusy} style={{ fontSize: 12.5, padding: 0, minHeight: 0 }}>추천대로 {guess}</TextBtn>}
+      </span>
+    );
+  } : null;
+  return { subj: fam === "all" ? "all" : subName || fam, fam, sub, srep, repNote, items, notes, rows, noteRows, bar, group, quizzes: v.quizzes, offItem: v.offItem, offNote: v.offNote, stale, offN, toggleItem, toggleNote, dropJunk, junkN: junkIds.length, subjCell, selBusy, groupTitle: fam === "all" ? "과목별 정답률" : `${fam} 세부 과목별 정답률` };
+}
+
+/* 사진 오답노트 목록(분석 리포트 화면): 리포트에 넣기를 끄면 흐리게. onToggle 이 없으면(선생님) 보기만 */
+function RepNoteRows({ notes, offOf, onToggle, busy, teacher }) {
+  if (!notes.length) return null;
+  return (
+    <Card style={{ marginBottom: 14 }}>
+      <div style={{ fontSize: 14.5, fontWeight: 700, marginBottom: 6 }}>사진 오답노트 <span style={{ fontSize: 12.5, color: C.sub, fontWeight: 400 }}>{notes.length}권</span></div>
+      {notes.map((n) => {
+        const off = offOf(n);
+        return (
+          <div key={n.name} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0", borderTop: `1px solid ${C.lineSoft}`, opacity: off ? 0.5 : 1 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{n.name}</div>
+              <div style={{ fontSize: 12.5, color: C.sub }}>{n.at ? fmtDate(n.at) + " · " : ""}{n.full ? `${n.total - n.wrong}/${n.total}` : `틀림 ${n.wrong}`}{n.subject ? ` · ${n.subject}` : ""}{off && teacher ? " · 학생이 리포트에서 뺌" : ""}</div>
+            </div>
+            {onToggle && <RepToggle on={!off} onClick={() => onToggle(n)} disabled={busy} label={n.name} />}
+          </div>
+        );
+      })}
+    </Card>
+  );
+}
+/* '리포트에 넣기' 스위치(줄을 눌러 결과를 여는 것과 겹치지 않게 전파를 막음) */
+function RepToggle({ on, onClick, disabled, label }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={`${label} 리포트에 넣기`} disabled={disabled} className="em-btn"
+      onClick={(e) => { e.stopPropagation(); onClick(); }} onKeyDown={(e) => e.stopPropagation()}
+      style={{ flex: "0 0 auto", display: "inline-flex", alignItems: "center", gap: 6, fontFamily: FONT, fontSize: 12.5, fontWeight: 600, color: on ? C.accent : C.sub, background: "transparent", border: "none", padding: "6px 4px", cursor: disabled ? "default" : "pointer" }}>
+      <span aria-hidden="true" style={{ width: 30, height: 18, borderRadius: 999, background: on ? C.accent : C.line, position: "relative", transition: "background .15s" }}>
+        <span style={{ position: "absolute", top: 2, left: on ? 14 : 2, width: 14, height: 14, borderRadius: 999, background: "#fff", transition: "left .15s" }} />
+      </span>
+      리포트에 넣기
+    </button>
+  );
 }
 
 function StudentsScreen({ user, onBack, toast, flash, exams, onRemakePractice, onRemakeSave }) {
   const [remakeOpen, setRemakeOpen] = useState(false);
   const [students, setStudents] = useState(null);
   const [detail, setDetail] = useState(null);
-  const sf = useSubjectFilter(detail);
+  const sf = useSubjectFilter(detail, true);   // 선생님: 학생이 뺀 기록도 숫자에 넣고 흐리게만
   const [report, setReport] = useState(null);
   const [busy, setBusy] = useState(false);
   const [tNames, setTNames] = useState({});   // 선생님 아이디 → 이름(관리자 화면의 담당 표시)
@@ -5384,8 +5525,10 @@ function StudentsScreen({ user, onBack, toast, flash, exams, onRemakePractice, o
           </Card>
         )}
         <TrendChart items={sf.items} notes={sf.notes} />
-        <BreakdownChart items={sf.items} quizzes={detail.quizzes} notes={sf.notes} />
-        <ResultsTable items={sf.items} onOpen={openPast} overall={aggregateResults(sf.items, detail.quizzes, sf.notes).overall} />
+        <BreakdownChart items={sf.items} quizzes={sf.quizzes} notes={sf.notes} group={sf.group} title={sf.groupTitle} />
+        {sf.offN > 0 && <p style={{ fontSize: 13, color: C.sub, margin: "0 0 8px", lineHeight: 1.5 }}>흐린 줄은 학생이 자기 분석 리포트에서 뺀 기록이에요({sf.offN}건). 이 화면의 숫자에는 그대로 들어가요.</p>}
+        <ResultsTable items={sf.rows} onOpen={openPast} offOf={sf.offItem} teacher overall={aggregateResults(sf.items, sf.quizzes, sf.notes).overall} />
+        <RepNoteRows notes={sf.noteRows} offOf={sf.offNote} teacher />
         {remakeOpen && <WrongRemakeModal items={sf.items} studentId={detail.student.id} user={user} flash={flash} onClose={() => setRemakeOpen(false)} onPractice={onRemakePractice} onSave={onRemakeSave} />}
       </Shell>
     );
@@ -5410,7 +5553,7 @@ function MyResultsScreen({ user, onBack, toast, flash, onPractice, onMakeNote, o
   const [remakeOpen, setRemakeOpen] = useState(false);
   const repOn = user.role === "admin" || !!user.repOn;
   const [detail, setDetail] = useState(null);
-  const sf = useSubjectFilter(detail);
+  const sf = useSubjectFilter(detail, false, { setDetail, flash });
   const [report, setReport] = useState(null);
   const [busy, setBusy] = useState(false);
   const load = async () => { const r = await remote().studentResults(user.id); if (!r.ok) return flash(errMsg(r)); setDetail(r); };
@@ -5422,7 +5565,7 @@ function MyResultsScreen({ user, onBack, toast, flash, onPractice, onMakeNote, o
     if (!r.ok) return flash(r.error === "no_report" ? (sf.sub ? `아직 ${sf.sub} 리포트가 없습니다. '${sf.sub} 리포트 만들기'를 눌러 주세요.` : "아직 리포트가 없습니다. '리포트 새로 만들기'를 누르면 보통 10분 안에 만들어집니다.") : errMsg(r));
     setReport(r.html);
   };
-  const request = async () => { const r = await remote().reportRequest("", sf.sub); if (r.ok && sf.sub) load(); flash(r.ok ? `요청했습니다. 보통 10분 안에 ${sf.sub ? sf.sub + " 리포트가 " : ""}만들어집니다.` : errMsg(r)); };
+  const request = async () => { const r = await remote().reportRequest("", sf.sub); if (r.ok) load(); flash(r.ok ? `요청했습니다. 보통 10분 안에 ${sf.sub ? sf.sub + " 리포트가 " : ""}만들어집니다.` : errMsg(r)); };
   if (report !== null)
     return (
       <Shell back="분석 리포트" backTo={() => setReport(null)} toast={toast}>
@@ -5449,6 +5592,12 @@ function MyResultsScreen({ user, onBack, toast, flash, onPractice, onMakeNote, o
         </div>
       </div>
       {!repOn && <p style={{ fontSize: 14, color: C.sub, margin: "0 0 14px", lineHeight: 1.5 }}>이 계정은 아직 분석 리포트를 받을 수 없습니다. 관리자에게 문의하세요.</p>}
+      {detail && sf.stale && repOn && !sf.sub && (
+        <Card style={{ marginBottom: 10, borderColor: C.warn }}>
+          <div style={{ fontSize: 14, lineHeight: 1.55 }}>리포트에 넣을 기록을 바꿨어요. 아래 요약은 바꾸기 전 기록 기준이에요.</div>
+          <div style={{ marginTop: 8 }}><Btn kind="soft" onClick={request} disabled={busy} style={{ fontSize: 14.5, padding: "9px 10px" }}>리포트 새로 만들기</Btn></div>
+        </Card>
+      )}
       {detail && detail.report && !sf.sub && (
         <Card style={{ marginBottom: 14 }}>
           <div style={{ fontSize: 13.5, color: C.sub }}>리포트 요약 · {fmtDate(detail.report.updatedAt)} 기준 {detail.report.basis}회</div>
@@ -5458,9 +5607,9 @@ function MyResultsScreen({ user, onBack, toast, flash, onPractice, onMakeNote, o
         </Card>
       )}
       {detail && (sf.items.length > 0 || sf.notes.length > 0) && (() => {
-        const agg = aggregateResults(sf.items, detail.quizzes, sf.notes);
+        const agg = aggregateResults(sf.items, sf.quizzes, sf.notes);
         /* 리포트(Claude)의 취약 개념은 전체 기준이라 과목을 골랐을 때는 그 과목 기록의 태그만 쓴다 */
-        const weak = weakPoints({ items: sf.items, quizzes: detail.quizzes, notes: sf.notes, report: sf.subj === "all" ? detail.report : null }).map((x) => x.k);   // 약점 목록은 weakPoints 한 곳에서(AI 문제 만들기의 '분석 리포트 반영'과 같은 값)
+        const weak = weakPoints({ items: sf.items, quizzes: sf.quizzes, notes: sf.notes, report: sf.subj === "all" ? detail.report : null }).map((x) => x.k);   // 약점 목록은 weakPoints 한 곳에서(AI 문제 만들기의 '분석 리포트 반영'과 같은 값)
         const subj = sf.subj !== "all" && sf.subj !== "기타" ? sf.subj : agg.subs.length && agg.subs[0].k !== "(과목 없음)" ? agg.subs[0].k : "";
         return (
           <>
@@ -5475,11 +5624,18 @@ function MyResultsScreen({ user, onBack, toast, flash, onPractice, onMakeNote, o
               </Card>
             )}
             <TrendChart items={sf.items} notes={sf.notes} />
-            <BreakdownChart items={sf.items} quizzes={detail.quizzes} notes={sf.notes} />
+            <BreakdownChart items={sf.items} quizzes={sf.quizzes} notes={sf.notes} group={sf.group} title={sf.groupTitle} />
           </>
         );
       })()}
-      {detail === null ? <p style={{ color: C.sub }}>불러오는 중…</p> : <ResultsTable items={sf.items} onNote={onMakeNote} onOpen={onOpenResult} overall={aggregateResults(sf.items, detail.quizzes, sf.notes).overall} />}
+      {detail && sf.rows.length > 0 && (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", margin: "0 0 8px" }}>
+          <span style={{ fontSize: 13, color: C.sub, lineHeight: 1.5 }}>스위치를 끈 기록은 리포트·그래프·추천에서 빠져요{sf.offN ? ` (지금 ${sf.offN}건)` : ""}.</span>
+          <TextBtn onClick={sf.dropJunk} disabled={sf.selBusy || !sf.junkN} style={{ fontSize: 13.5 }}>0초·다시 풀기 기록 빼기{sf.junkN ? ` (${sf.junkN})` : ""}</TextBtn>
+        </div>
+      )}
+      {detail === null ? <p style={{ color: C.sub }}>불러오는 중…</p> : <ResultsTable items={sf.rows} onNote={onMakeNote} onOpen={onOpenResult} offOf={sf.offItem} onToggle={sf.toggleItem} toggleBusy={sf.selBusy} subjCell={sf.subjCell} overall={aggregateResults(sf.items, sf.quizzes, sf.notes).overall} />}
+      {detail && <RepNoteRows notes={sf.noteRows} offOf={sf.offNote} onToggle={sf.toggleNote} busy={sf.selBusy} />}
     </Shell>
   );
 }
@@ -5991,11 +6147,35 @@ function ExamMaker() {
     if (sent) flash(`전에 보내지 못한 결과 ${sent}개를 저장했습니다.`);
   };
   /* 결과를 서버에 보낸다. 실패하면 pendingRef 에 남기고 결과 화면에 빨간 배너 + 다시 보내기 */
+  /* 서버 채점(2026-12-05): 서버가 시험지로 다시 매긴 값이 기준. 'AI 채점 중'(g:'w')이 있으면 2.5초마다 최대 1분 다시 물어 화면을 고친다 */
+  const gradePoll = useRef(0);
+  const applyGrade = (gd) => {
+    if (!gd || !Array.isArray(gd.items)) return;
+    const by = new Map(gd.items.map((d) => [String(d.q), d]));
+    setResult((r) => (r ? { ...r, score: gd.score, total: Math.max(0, gd.items.length - (gd.pending || 0)), pending: gd.pending, rows: r.rows.map((row) => { const d = by.get(String(row.q.id)); return d ? { ...row, ok: !!d.ok, pending: !!d.p, g: d.g, why: d.w || "", hm: !!d.hm } : row; }) } : r));
+  };
+  const pollGrade = async (id, gd) => {
+    const my = ++gradePoll.current;
+    let cur = gd;
+    for (let i = 0; i < 24 && cur && cur.ai > 0; i++) {
+      await new Promise((ok) => setTimeout(ok, 2500));
+      if (gradePoll.current !== my) return;   // 다른 시험으로 넘어감
+      const r = await remote().resultAi(id).catch(() => null);
+      if (gradePoll.current !== my) return;
+      if (r && r.ok) { cur = r.grade; applyGrade(cur); }
+    }
+  };
   const sendResult = async (p) => {
     if (!p) return;
     setSaveState("saving");
     const sr = await remote().submit(p.code, p.entry);
-    if (sr && sr.ok) { pendingRef.current = null; setSaveState("ok"); if (sr.id) setResultId(String(sr.id)); if (p.id) queueDrop(p.id); return; }
+    if (sr && sr.ok) {
+      pendingRef.current = null; setSaveState("ok"); if (sr.id) setResultId(String(sr.id)); if (p.id) queueDrop(p.id);
+      if (sr.grade) { applyGrade(sr.grade); if (sr.grade.ai > 0 && sr.id) pollGrade(String(sr.id), sr.grade); }
+      else if (!sr.dup) setResult((r) => { if (!r) return r; const rows = r.rows.map((row) => (row.g === "w" ? (row.q.type === "essay" ? { ...row, g: undefined } : { ...row, pending: false, g: undefined }) : row)); const pn = rows.filter((x) => x.pending).length; return { ...r, rows, pending: pn, total: Math.max(1, rows.length - pn), score: rows.filter((x) => x.ok).length }; });   // 서버 채점이 꺼져 있으면 예전 표시(주관식 틀림·서술형 대기)
+      else if (sr.dup && sr.id) { const r = await remote().resultAi(String(sr.id)).catch(() => null); if (r && r.ok) { applyGrade(r.grade); if (r.grade.ai > 0) pollGrade(String(sr.id), r.grade); } }
+      return;
+    }
     pendingRef.current = p;
     if (p.id && user && RETRY_ERRORS.includes((sr && sr.error) || "network")) await queueAdd({ ...p, uid: user.id });
     setSaveState({ error: (sr && sr.error) || "network", msg: errMsg(sr) });
@@ -6005,11 +6185,13 @@ function ExamMaker() {
     if (submittingRef.current) return;   // 타이머 자동 제출 + 버튼 제출이 겹쳐도 한 번만
     submittingRef.current = true;
     try {
+    const aiGrade = !run.partial && !run.preview && remote().kind === "server" && !!user;   // 서버가 AI 로 매기는 풀이(기록이 남는 것)
+    gradePoll.current++;   // 이전 결과의 다시 묻기를 멈춤
     const rows = run.questions.map((q) => {
       const mine = picked[q.id] || [];
       const t = String((typed || {})[q.id] || "").trim();
-      if (q.type === "short") { const acc = String(q.answerText || "").split("|").map(normAns).filter(Boolean); return { q, mine: [], typed: t, ok: !!t && acc.includes(normAns(t)) }; }
-      if (q.type === "essay") return { q, mine: [], typed: t, ok: false, pending: true };   // 서술형은 선생님이 채점(결과 수정)
+      if (q.type === "short") { const acc = String(q.answerText || "").split("|").map(normAns).filter(Boolean); const ok = !!t && acc.includes(normAns(t)); return aiGrade && !ok && t && acc.length ? { q, mine: [], typed: t, ok: false, pending: true, g: "w" } : { q, mine: [], typed: t, ok }; }
+      if (q.type === "essay") return aiGrade && t && String(q.answerText || "").trim() ? { q, mine: [], typed: t, ok: false, pending: true, g: "w" } : !t ? { q, mine: [], typed: t, ok: false } : { q, mine: [], typed: t, ok: false, pending: true };   // 빈 답은 틀림, 모범 답안이 없으면 선생님 채점
       return { q, mine, ok: mine.length > 0 && sameSet(mine, q.answers) };
     });
     const pendingN = rows.filter((r) => r.pending).length;
@@ -6036,7 +6218,9 @@ function ExamMaker() {
     const toOrig = (q, arr) => arr.map((i) => (q.perm && q.perm[i] != null ? q.perm[i] : i)).sort((a, b) => a - b);
     const srcQ = new Map(((run.src && run.src.questions) || []).map((q) => [String(q.id), q]));
     const sigOf = (q) => { const s0 = srcQ.get(String(q.id)); return s0 ? { h: qSig(s0, run.src.options) } : {}; };
-    const entry = { v: 2, name: trimmed, score, total, pending: pendingN, sec: Math.round(sec), ...(paper ? { paper: 1 } : {}), detail: rows.map((r) => ({ q: r.q.id, m: toOrig(r.q, r.mine), ok: r.ok, ...(r.typed !== undefined ? { t: r.typed.slice(0, 500) } : {}), ...(r.pending ? { p: true } : {}), ...sigOf(r.q) })) };
+    /* 보내는 값은 예전 규칙(주관식 글자 맞춤·서술형 모두 대기): 서버 채점이 켜져 있으면 서버가 시험지로 다시 매기고, 꺼져 있으면(kv AI_GRADE=0) 이 값이 그대로 쓰인다 */
+    const essN = rows.filter((r) => r.q.type === "essay").length;
+    const entry = { v: 2, name: trimmed, score, total: Math.max(1, rows.length - essN), pending: essN, sec: Math.round(sec), ...(paper ? { paper: 1 } : {}), detail: rows.map((r) => ({ q: r.q.id, m: toOrig(r.q, r.mine), ok: r.ok, ...(r.typed !== undefined ? { t: r.typed.slice(0, 500) } : {}), ...(r.q.type === "essay" ? { p: true } : {}), ...sigOf(r.q) })) };
     const id = Date.now();
     entry.cid = String(id);
     await sendResult({ code: run.code, entry, id });
@@ -6068,6 +6252,7 @@ function ExamMaker() {
   useEffect(() => { setRemakeItems(null); }, [screen, run]);   // 화면·결과가 바뀌면 닫는다(뒤로 가기 뒤 다른 기록에서 다시 뜨지 않게)
   const pastBusy = useRef(false);
   const openPast = async (itOrId, u) => {
+    gradePoll.current++;   // 방금 낸 시험의 AI 채점 결과가 지난 결과 화면을 덮지 않게
     const me = u || user;
     if (!me || pastBusy.current) return;
     pastBusy.current = true;
@@ -6139,6 +6324,7 @@ function ExamMaker() {
     if (n.kind === "assign" && n.ref) { setCodeInput(n.ref); setCodeErr(""); setScreen("code"); return loadByCode(n.ref); }
     if (n.kind === "note") return setScreen("study");
     if (n.kind === "report") return setScreen("myresults");
+    if (n.kind === "repsel") return setScreen("students");
     if (n.kind === "perm") return setScreen("admin");
   };
 
