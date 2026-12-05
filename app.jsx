@@ -180,6 +180,13 @@ body.em-has-nav .em-page{padding-bottom:104px !important;}
 .pq-ans::placeholder{color:#6E6E73;opacity:1;} .em-paper{color-scheme:light;}
 .pq-ans:focus{border-bottom-color:#0066CC;background:#F2F7FD;} .pq-ans:focus-visible{outline:2px solid #0066CC;outline-offset:1px;} textarea.pq-ans{border:1px solid #C7C7CC;border-radius:6px;padding:6px 8px;min-height:96px;resize:vertical;}
 .pq-pas{border:1px solid #D5D5DA;border-radius:6px;padding:8px 10px;margin:0 0 8px;font-size:14px;white-space:pre-wrap;background:#FAFAFA;}
+/* 분석 리포트 응시 기록: 줄을 누르면 그때 결과 화면 */
+tr.em-rt-open:hover td{background:${C.lineSoft};} div.em-rt-open:hover{border-color:${C.accent} !important;} div.em-rt-open:focus-visible{outline:2px solid ${C.accent};outline-offset:2px;}
+/* 문항 안 [자료]·<보기>·<조건>·[증명] 상자: 발문만 굵게, 상자는 보통 굵기(지문 상자와 같은 테두리). <보기> 표지는 위쪽 가운데 */
+.q-box{border:1px solid ${C.line};border-radius:6px;padding:6px 10px 8px;margin:4px 0 8px;font-size:.94em;font-weight:400;line-height:1.6;white-space:pre-wrap;color:${C.ink};background:${C.field};}
+.q-box-lb{display:block;font-size:12px;font-weight:800;color:${C.sub};letter-spacing:.04em;margin:0 0 2px;white-space:nowrap;} .q-box.bogi .q-box-lb{text-align:center;}
+.q-stem2{font-weight:700;white-space:pre-wrap;margin:2px 0 8px;}
+.em-paper .q-box{border-color:#D5D5DA;background:#FAFAFA;color:#1D1D1F;font-size:14px;} .em-paper .q-box-lb{color:#6E6E73;}
 .pq-fig{position:relative;display:block;width:100%;max-width:420px;margin:2px 0 8px;} .pq-fig.on{outline:2px dashed #80B3E6;outline-offset:3px;border-radius:4px;}
 .pq-trash{position:absolute;top:-12px;right:-12px;width:32px;height:32px;border-radius:999px;border:none;background:#C0392B;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 2px 6px rgba(0,0,0,.2);} .pq-trash svg{width:18px;height:18px;}
 .pq-figph{border:1.5px dashed #C7C7CC;border-radius:8px;padding:16px;text-align:center;color:#8E8E93;font-size:13px;margin:2px 0 8px;}
@@ -671,6 +678,19 @@ function sanitizeSvg(v) {
    먼저 글자를 이스케이프해 만들므로 dangerouslySetInnerHTML 에 써도 안전하다. 수식 기호가 없으면 그대로 */
 const MATH_HINT = /[√^_\/<>!=*]|sqrt\(/;
 const escHtml = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+/* 단위(숫자가 앞에 붙어도: 60km/h, 10m/s, 5g/L)와 and/or 는 분수가 아님. 수식(xy/z, dy/dx, n/m)은 분수 */
+const FRAC_UNIT_A = new Set(["km", "m", "cm", "mm", "kg", "g", "mg", "l", "ml", "mol", "w", "j", "n", "kwh"]);
+const FRAC_UNIT_B = new Set(["s", "h", "min", "l", "ml", "kg", "g", "m", "cm", "km", "mol"]);
+function notFrac(a, b, after, before) {
+  if (a.toLowerCase() === "and" && b.toLowerCase() === "or") return true;
+  const au = a.replace(/^\d+/, "").toLowerCase(), bu = b.toLowerCase();
+  if (au && FRAC_UNIT_A.has(au) && FRAC_UNIT_B.has(bu) && au !== bu && !(au === "n" && !/^\d/.test(a))) return true;   // n/m 같은 글자 하나 수식은 분수(숫자가 붙은 5N/m 은 단위)
+  if (/^\d+$/.test(a) && /^\d+$/.test(b)) {                                                   // 날짜: 12/05, 9/30까지, 10/3(금), 9/30~10/2
+    const mo = Number(a), d = Number(b);
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && (/^0\d/.test(b) || /^0\d/.test(a) || /^(\s*\([월화수목금토일]\)|\s*까지|\s*부터|\s*~\s*\d{1,2}\/\d{1,2})/.test(after) || /\d{1,2}\/\d{1,2}\s*~\s*$/.test(before || ""))) return true;
+  }
+  return false;
+}
 function mathHtml(raw) {
   const t = String(raw == null ? "" : raw);
   if (!MATH_HINT.test(t)) return escHtml(t);
@@ -693,11 +713,13 @@ function mathHtml(raw) {
     if (c === "(") {
       const e = close(i, "(", ")");
       if (e > 0 && t[e + 1] === "/" && t[e + 2] === "(") { const e2 = close(e + 2, "(", ")"); if (e2 > 0) { out += frac(mathHtml(t.slice(i + 1, e)), mathHtml(t.slice(e + 3, e2))); i = e2 + 1; continue; } }
-      if (e > 0 && t[e + 1] === "/") { const m = /^[0-9A-Za-z]{1,4}(?![0-9A-Za-z가-힣\/])/.exec(t.slice(e + 2)); if (m) { out += frac(mathHtml(t.slice(i + 1, e)), escHtml(m[0])); i = e + 2 + m[0].length; continue; } }
+      if (e > 0 && t[e + 1] === "/") { const m = /^[0-9A-Za-z]{1,4}(?![0-9A-Za-z\/])/.exec(t.slice(e + 2)); if (m) { out += frac(mathHtml(t.slice(i + 1, e)), escHtml(m[0])); i = e + 2 + m[0].length; continue; } }
     }
-    // 짧은 토큰 분수: 1/2, a/b (앞뒤가 글자에 붙어 있지 않을 때, 각 4자 이하)
+    // 짧은 토큰 분수: 1/2, a/b (앞이 글자에 붙어 있지 않을 때, 각 4자 이하). 뒤에 조사가 붙어도(9/x의, n/m으로) 분수.
+    // 수식이 아닌 빗금은 그대로: 영문 단어끼리(km/h, and/or), 단위(m/s, g/L), 날짜(12/05, 9/30까지)
     if (/[0-9A-Za-z]/.test(c) && !isWord(t[i - 1]) && t[i - 1] !== "/" && t[i - 1] !== ".") {
-      const m = /^([0-9A-Za-z]{1,4})\/([0-9A-Za-z]{1,4})(?![0-9A-Za-z가-힣\/])/.exec(t.slice(i));
+      const m = /^([0-9A-Za-z]{1,4})\/([0-9A-Za-z]{1,4})(?![0-9A-Za-z\/])/.exec(t.slice(i));
+      if (m && notFrac(m[1], m[2], t.slice(i + m[0].length), t.slice(Math.max(0, i - 12), i))) { out += escHtml(m[0]); i += m[0].length; continue; }
       if (m) { out += frac(escHtml(m[1]), escHtml(m[2])); i += m[0].length; continue; }
       const m2 = /^([0-9A-Za-z]{1,4})\/\(/.exec(t.slice(i));
       if (m2) { const st = i + m2[0].length - 1, e2 = close(st, "(", ")"); if (e2 > 0) { out += frac(escHtml(m2[1]), mathHtml(t.slice(st + 1, e2))); i = e2 + 1; continue; } }
@@ -744,6 +766,51 @@ function Figure({ svg, style }) {
   const safe = useMemo(() => sanitizeSvg(svg), [svg]);   // 어떤 경로로 들어온 SVG 든 그리기 직전에 한 번 더 정화
   if (!safe) return null;
   return <div className="em-fig" role="img" aria-label="문항 그림" style={{ margin: "6px 0 12px", maxWidth: 420, ...style }} dangerouslySetInnerHTML={{ __html: safe }} />;
+}
+/* ── 문항 글 나누기(보여 줄 때만, 저장된 글은 그대로) ──
+   한 줄에 표지만 있는 [자료]·<보기>·<조건>·[증명] 부터 그 덩어리 끝까지는 상자(보통 굵기), 나머지는 발문(굵게).
+   덩어리 끝: 다음 표지, 빈 줄(그 뒤는 다시 발문), 또는 마지막 줄이 '?'로 끝나는 질문이면 그 줄은 발문으로 뺀다.
+   → { lead: 첫 발문, rest: [{ box: 표지|null, t }] }. 표지 없이 조건 줄만 끼어 있는 글은 그대로(lead 만) */
+const QBOX_RE = /^\s*(\[\s*자\s*료\s*\d*\s*\]|<\s*보\s*기\s*>|\[\s*보\s*기\s*\]|<\s*조\s*건\s*>|\[\s*조\s*건\s*\]|\[\s*증\s*명\s*\])\s*$/;
+function splitQ(text) {
+  const lines = String(text == null ? "" : text).split("\n");
+  if (!lines.some((l) => QBOX_RE.test(l))) return { lead: String(text == null ? "" : text), rest: [] };
+  const segs = []; let cur = { box: null, lines: [] };
+  const push = () => { if (cur.lines.length || cur.box) segs.push(cur); };
+  lines.forEach((l) => {
+    const m = QBOX_RE.exec(l);
+    if (m) { push(); cur = { box: m[1].replace(/\s+/g, ""), lines: [] }; return; }
+    if (cur.box && !l.trim()) { if (cur.lines.length) { push(); cur = { box: null, lines: [] }; } return; }   // 상자 안 빈 줄 = 상자 끝
+    cur.lines.push(l);
+  });
+  push();
+  /* 마지막 상자의 마지막 줄이 질문이면 발문으로 */
+  const last = segs[segs.length - 1];
+  if (last && last.box && last.lines.length >= 2 && /(\?|시오\.?|하라\.?)\s*$/.test(last.lines[last.lines.length - 1])) segs.push({ box: null, lines: [last.lines.pop()] });
+  const trim = (ls) => ls.join("\n").replace(/^\n+|\n+$/g, "");
+  const out = segs.map((g) => ({ box: g.box, t: trim(g.lines) })).filter((g) => g.box || g.t);
+  const lead = out.length && !out[0].box ? out.shift().t : "";
+  return { lead, rest: out };
+}
+const qboxLabel = (b) => b.replace(/^\[(보기|조건)\]$/, "<$1>");
+const qboxBogi = (b) => /보기/.test(b);
+/* 상자·뒤 발문 그리기(문제지·응시·결과 화면 공통). 인쇄는 buildPrintHtml 의 같은 구조 */
+function QRest({ rest }) {
+  if (!rest || !rest.length) return null;
+  return rest.map((g, k) => g.box
+    ? <div key={k} className={"q-box" + (qboxBogi(g.box) ? " bogi" : "")}><span className="q-box-lb">{qboxLabel(g.box)}</span><M t={g.t} /></div>
+    : <div key={k} className="q-stem2"><M t={g.t} /></div>);
+}
+/* 카드 모양(크게 보기·결과 화면): 발문 → 그림 → 상자 → (보기는 부른 쪽에서) */
+function QCardText({ text, suffix, svg }) {
+  const sp = useMemo(() => splitQ(text), [text]);
+  return (
+    <>
+      {(sp.lead || suffix) && <p style={{ fontSize: 16.5, lineHeight: 1.55, margin: "0 0 12px", whiteSpace: "pre-wrap", fontWeight: 600 }}><M t={sp.lead} />{suffix}</p>}
+      <Figure svg={svg} />
+      {sp.rest.length > 0 && <div style={{ fontSize: 15.5, marginBottom: 8 }}><QRest rest={sp.rest} /></div>}
+    </>
+  );
 }
 const QTYPE_KO = { mc: "객관식", short: "주관식", essay: "서술형" };
 const DEFAULT_OPTS = () => ["", "", "", "", ""];   // 새 문항의 보기는 5개
@@ -867,6 +934,41 @@ function payloadOf(exam) {
   };
 }
 const hashOf = (exam) => JSON.stringify(payloadOf(exam));
+/* 문항 지문(指紋): 응시 기록의 detail 에 h 로 남겨, 나중에 기록을 다시 열 때 그 문항이 고쳐졌는지 안다(섞기 전 원본 기준) */
+function qSig(q, shared) {
+  const own = Array.isArray(q.options) && q.options.length >= 2 ? q.options : shared || [];
+  const s = JSON.stringify([q.type || "mc", q.text || "", (q.type && q.type !== "mc") ? [] : own, q.answers || [], q.answerText || "", q.passage || "", q.svg ? q.svg.length : 0]);
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return h.toString(36);
+}
+/* 분석 리포트 기록 한 건 → 결과 화면에 넣을 run·result. src 는 quizReview 로 받은 지금 시험지(없으면 점수만).
+   보기 순서는 원본 그대로(v:2 기록의 m 은 원본 번호), 문항 순서는 응시 때 순서(detail 순서). 시험지에서 지워진 문항은 빼고 수를 센다 */
+function pastResult(it, src) {
+  const det = Array.isArray(it.detail) ? it.detail : [];
+  const wrongN = det.length ? det.filter((d) => !d.ok && !d.p).length : Math.max(0, (Number(it.total) || 0) - (Number(it.score) || 0));   // 문항 기록이 없는 옛 기록은 점수로
+  const meta = { id: String(it.id), at: it.at, title: it.title || it.code, wrongN, missing: 0, changed: 0, noMine: false, scoreOnly: !src || !det.length };
+  const result = { rows: [], score: it.score, total: it.total, pending: det.filter((d) => d.p).length, sec: it.sec, paper: !!it.paper };
+  if (meta.scoreOnly) return { run: { code: it.code, src: null, title: meta.title, desc: "", options: [], questions: [], partial: false, subject: "", level: "기본", past: meta }, result };
+  const base = buildRun({ ...src, shuffle: false }, it.code, null);
+  base.src = src;   // 다시 풀기는 원래 설정(섞기 포함)으로
+  const byId = new Map(base.questions.map((q) => [String(q.id), q]));
+  const srcById = new Map(src.questions.map((q) => [String(q.id), q]));
+  meta.noMine = !(Number(it.v) >= 2) && !!src.shuffle;   // 옛 기록(v<2)+섞기: 고른 보기 번호가 섞인 순서라 원본 위치를 알 수 없음
+  det.forEach((d) => {
+    const q = byId.get(String(d.q));
+    if (!q) { meta.missing++; return; }
+    const changed = !!d.h && d.h !== qSig(srcById.get(String(d.q)), src.options);
+    if (changed) meta.changed++;
+    const n = (q.options || []).length;
+    const mine = meta.noMine ? [] : (Array.isArray(d.m) ? d.m : []).filter((x) => Number.isInteger(x) && x >= 0 && x < n);
+    result.rows.push({ q, mine, ok: !!d.ok, pending: !!d.p, changed, ...(q.type === "short" || q.type === "essay" ? { typed: String(d.t || "") } : {}) });
+  });
+  if (!result.rows.length) meta.scoreOnly = true;
+  base.questions = result.rows.map((r) => r.q);
+  base.past = meta;
+  return { run: base, result };
+}
 
 function parsePayload(raw) {
   let data;
@@ -2223,7 +2325,9 @@ function buildPrintHtml(src, opts) {
   first += `<div class="pill">확인 문제</div>`;
   const optHtml = (o) => `<div class="opts ${o.every((x) => String(x).length <= 14) ? "two" : "one"}">${o.map((x, i) => `<div class="o"><span class="m">${mark(i)}</span><span>${mathHtml(x)}</span></div>`).join("")}</div>`;
   const bodyHtml = (q) => q.type === "short" ? `<div class="short">답: <span class="line"></span></div>` : q.type === "essay" ? `<div class="essay"><i></i><i></i><i></i><i></i><i></i></div>` : optHtml(q.options) + `<div class="space"></div>`;
-  const qHtml = (q) => `<div class="q">${q.passage ? `<div class="pas">${mathHtml(q.passage)}</div>` : ""}<div class="qh"><span class="qn">Q${q.no}.</span><span class="qt">${mathHtml(q.text)}${q.type === "short" ? ` <span class="sub">(주관식)</span>` : q.type === "essay" ? ` <span class="sub">(서술형)</span>` : q.answers.length > 1 ? ` <span class="sub">(정답 ${q.answers.length}개)</span>` : ""}</span>${q.src ? `<span class="srcp">원본 ${esc(q.src)}</span>` : ""}</div>${q.svg ? `<div class="fig">${q.svg}</div>` : ""}${bodyHtml(q)}</div>`;
+  /* 발문(굵게) → 그림 → [자료]·<보기> 상자(보통 굵기) → 보기. 화면의 splitQ 와 같은 규칙 */
+  const restHtml = (rest) => rest.map((g) => g.box ? `<div class="qbox${qboxBogi(g.box) ? " bogi" : ""}"><span class="qbl">${esc(qboxLabel(g.box))}</span>${mathHtml(g.t)}</div>` : `<div class="qt qt2">${mathHtml(g.t)}</div>`).join("");
+  const qHtml = (q) => { const sp = splitQ(q.text); return `<div class="q">${q.passage ? `<div class="pas">${mathHtml(q.passage)}</div>` : ""}<div class="qh"><span class="qn">${q.no}.</span><span class="qt">${mathHtml(sp.lead)}${q.type === "short" ? ` <span class="sub">(주관식)</span>` : q.type === "essay" ? ` <span class="sub">(서술형)</span>` : q.answers.length > 1 ? ` <span class="sub">(정답 ${q.answers.length}개)</span>` : ""}</span>${q.src ? `<span class="srcp">원본 ${esc(q.src)}</span>` : ""}</div>${q.svg ? `<div class="fig">${q.svg}</div>` : ""}${restHtml(sp.rest)}${bodyHtml(q)}</div>`; };
   let tbl = "";
   for (let i = 0; i < items.length; i += 10) {
     const ch = items.slice(i, i + 10);
@@ -2233,8 +2337,8 @@ function buildPrintHtml(src, opts) {
   const ansOf = (q) => q.type === "short" ? esc(String(q.answerText || "").split("|").join(" / ")) : q.type === "essay" ? "모범 답안" : q.answers.map(mark).join("");
   // 객관식: 배지·정답·해설을 한 줄에. 주관식·서술형: 정답(모범 답안)은 첫 줄, 해설은 줄을 바꿔 아래에
   const kxHtml = noKey ? "" : items.filter((q) => q.explain || q.type !== "mc").map((q) => q.type === "mc"
-    ? `<div class="kx"><span class="badge">Q${q.no}</span><span class="av">${ansOf(q)}</span><span class="ex">${esc(q.explain)}</span></div>`
-    : `<div class="kx kx-txt"><div class="kh"><span class="badge">Q${q.no}</span><span class="av">${ansOf(q)}</span></div>${q.type === "essay" && q.answerText ? `<div class="ex">${esc(q.answerText)}</div>` : ""}${q.explain ? `<div class="ex"><span class="exl">해설</span>${esc(q.explain)}</div>` : ""}</div>`).join("");
+    ? `<div class="kx"><span class="badge">${q.no}</span><span class="av">${ansOf(q)}</span><span class="ex">${mathHtml(q.explain)}</span></div>`
+    : `<div class="kx kx-txt"><div class="kh"><span class="badge">${q.no}</span><span class="av">${ansOf(q)}</span></div>${q.type === "essay" && q.answerText ? `<div class="ex">${mathHtml(q.answerText)}</div>` : ""}${q.explain ? `<div class="ex"><span class="exl">해설</span>${mathHtml(q.explain)}</div>` : ""}</div>`).join("");
   const css = `
 @page{size:A4;margin:0}
 /* 한 장 높이는 A4(297mm)보다 조금 작게: 아이폰 사파리는 margin:0 을 무시하고 여백·주소 줄을 넣어 297mm 면 매 장 바닥글이 다음 장으로 넘어가 빈 장이 생김 */
@@ -2258,6 +2362,8 @@ html,body{margin:0;background:#fff;color:var(--ink);font-family:'Pretendard','Ap
 .opts{display:grid;gap:1.2mm 4mm;margin:0 0 3mm 1mm} .opts.two{grid-template-columns:1fr 1fr} .opts.one{grid-template-columns:1fr} .o{display:flex;gap:1.5mm} .m{color:var(--ac);font-weight:700}
 .space{height:14mm}
 .pas{border:1px solid var(--line);border-radius:6px;padding:2.5mm 3mm;margin:0 0 3mm;font-size:10pt;line-height:1.5;white-space:pre-wrap;background:#FAFAFA}
+.qbox{border:1px solid var(--line);border-radius:6px;padding:1.6mm 3mm 2.2mm;margin:0 0 3mm;font-size:10pt;line-height:1.55;white-space:pre-wrap;background:#FAFAFA;font-weight:400;break-inside:avoid} .qbl{display:block;font-size:8.5pt;font-weight:800;color:var(--sub);letter-spacing:.04em;margin:0 0 .6mm;white-space:nowrap} .qbox.bogi .qbl{text-align:center}
+.qt2{display:block;margin:0 0 2.5mm}
 .fig{margin:1mm 0 3mm} .fig svg{max-width:100%;max-height:60mm;height:auto;display:block}
 .short{margin:2mm 0 4mm 1mm;font-size:10.5pt} .short .line{display:inline-block;width:70mm;border-bottom:1px solid var(--ink);vertical-align:-1mm}
 .essay{margin:2mm 0 4mm;border:1px solid var(--line);border-radius:6px;padding:2mm 3mm} .essay i{display:block;height:7mm;border-bottom:1px dashed var(--line)} .essay i:last-child{border-bottom:none}
@@ -3028,6 +3134,7 @@ function PaperEditor({ draft, setDraft, flash, aiOk, hist }) {
             const start = (f) => (on ? () => { setEdit(key(f)); setFigOn(false); setMenu(false); } : undefined);
             const done = () => setEdit(null);
             const showPas = ed("passage") || (!!q.passage && (i === 0 || qs[i - 1].passage !== q.passage));
+            const sp = splitQ(q.text);   // 보여 줄 때만 발문·상자로 나눔. 고칠 때는 글 전체를 그대로
             return (
               <div key={q.id} id={"pq-" + q.id} {...ds.item(q.id)} className={"em-pq" + (on ? " on" : "")} onClick={(e) => { e.stopPropagation(); if (!on) pick(q.id); else { setFigOn(false); setMenu(false); } }}>
                 {qs.length > 1 && <button type="button" className="pq-grip" {...ds.grip(q.id, `${nums[i]}번 문항 끌어서 옮기기`)}><PpIco n="grip" /></button>}
@@ -3041,8 +3148,8 @@ function PaperEditor({ draft, setDraft, flash, aiOk, hist }) {
                 </div>}
                 {showPas && <div className="pq-pas"><PaperText value={q.passage} editing={ed("passage")} onStart={start("passage")} onChange={(v) => setPassage(q.id, v)} onDone={done} placeholder="지문" maxLength={4000} /></div>}
                 <div className="pq-h">
-                  <span className="pq-n">Q{nums[i]}.</span>
-                  <span className="pq-t"><PaperText value={q.text} editing={ed("text")} onStart={start("text")} onChange={(v) => patchQ(q.id, { text: v })} onDone={done} placeholder="문제를 입력하세요" />{!ed("text") && (type === "short" ? <span className="pq-sub"> (주관식)</span> : type === "essay" ? <span className="pq-sub"> (서술형)</span> : q.answers.length > 1 ? <span className="pq-sub"> (정답 {q.answers.length}개)</span> : null)}</span>
+                  <span className="pq-n">{nums[i]}.</span>
+                  <span className="pq-t"><PaperText value={ed("text") ? q.text : sp.lead} editing={ed("text")} onStart={start("text")} onChange={(v) => patchQ(q.id, { text: v })} onDone={done} placeholder={sp.rest.length ? "" : "문제를 입력하세요"} />{!ed("text") && (type === "short" ? <span className="pq-sub"> (주관식)</span> : type === "essay" ? <span className="pq-sub"> (서술형)</span> : q.answers.length > 1 ? <span className="pq-sub"> (정답 {q.answers.length}개)</span> : null)}</span>
                   {q.src && <span className="pq-src">원본 {q.src}</span>}
                 </div>
                 {q.svg ? (
@@ -3051,6 +3158,7 @@ function PaperEditor({ draft, setDraft, flash, aiOk, hist }) {
                     {on && figOn && <button type="button" className="pq-trash" aria-label="그림 지우기" title="그림 지우기" onClick={(e) => { e.stopPropagation(); patchQ(q.id, { svg: "" }); setFigOn(false); flash("그림을 지웠습니다. 되돌리려면 ↶(실행 취소)"); }}><PpIco n="trash" /></button>}
                   </div>
                 ) : figWant[q.id] ? <div className="pq-figph">그림 자리 — {aiOk ? "⋮ › AI 사용 › 그림 생성" : "'자세히 편집'에서 그림(SVG) 넣기"}</div> : null}
+                {!ed("text") && sp.rest.length > 0 && <div className={on ? "pq-ed" : undefined} style={{ display: "block" }} onClick={on ? (e) => { e.stopPropagation(); start("text")(); } : undefined}><QRest rest={sp.rest} /></div>}
                 {type === "mc" && <div className={"pq-opts " + (opts.every((o) => String(o).length <= 14) ? "two" : "one")}>
                   {opts.map((o, oi) => (
                     <div key={oi} className={"pq-o" + (q.answers.includes(oi) ? " ans" : "")}>
@@ -3249,7 +3357,7 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
           {draft.code ? (
             <Badge tone={stale ? "warn" : "good"}>{stale ? `코드 ${draft.code} · 공유본과 다름` : `코드 ${draft.code} · 공유 중`}</Badge>
           ) : (
-            <Badge>아직 공유 안 함</Badge>
+            <Badge>{draft.autoShare ? "저장하면 공유 코드가 생겨요" : "아직 공유 안 함"}</Badge>
           )}
           {dirty && <Badge tone="warn">저장 안 됨</Badge>}
         </div>
@@ -3376,6 +3484,12 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
       )}
 
       <div style={{ display: "grid", gap: 10, marginTop: 26 }}>
+        {!draft.code && draft.autoShare !== undefined && (
+          <CheckRow on={!!draft.autoShare} onToggle={() => setDraft((d) => ({ ...d, autoShare: !d.autoShare }))}>
+            <Check on={!!draft.autoShare} size={20} />
+            <span style={{ fontSize: 14.5, lineHeight: 1.45 }}>저장할 때 공유 코드 바로 만들기<span style={{ display: "block", fontSize: 12.5, color: C.sub }}>끄면 저장만 하고, 나중에 '공유하기'로 코드를 만듭니다</span></span>
+          </CheckRow>
+        )}
         <Btn kind="ghost" onClick={onSave} disabled={!dirty || busy}>{dirty ? "저장하기" : "저장됨"}</Btn>
         <Btn onClick={tryShare} disabled={busy}>
           {busy ? "공유 코드 만드는 중…" : draft.code ? (stale ? "변경 내용 다시 공유하기" : "공유 코드 보기") : "공유하기"}
@@ -3647,15 +3761,17 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
               const opts = type === "mc" ? q.options || [] : [];
               const showPas = !!q.passage && (qi === 0 || run.questions[qi - 1].passage !== q.passage);
               const done = type === "mc" ? mine.length > 0 : !!((typed || {})[q.id] || "").trim();
+              const sp = splitQ(branchText(q.text, nums[qi]));
               return (
                 <div key={q.id} className={"em-pq take" + (done ? " done" : "")}>
                   {showPas && <div className="pq-pas"><M t={q.passage} /></div>}
                   <div className="pq-h" style={{ paddingRight: 0 }}>
-                    <span className="pq-n">Q{nums[qi]}.</span>
-                    <span className="pq-t"><M t={branchText(q.text, nums[qi])} />{type === "short" ? <span className="pq-sub"> (주관식)</span> : type === "essay" ? <span className="pq-sub"> (서술형)</span> : (q.answers || []).length > 1 ? <span className="pq-sub"> (정답 여러 개)</span> : null}</span>
+                    <span className="pq-n">{nums[qi]}.</span>
+                    <span className="pq-t"><M t={sp.lead} />{type === "short" ? <span className="pq-sub"> (주관식)</span> : type === "essay" ? <span className="pq-sub"> (서술형)</span> : (q.answers || []).length > 1 ? <span className="pq-sub"> (정답 여러 개)</span> : null}</span>
                     {q.src && <span className="pq-src">원본 {q.src}</span>}
                   </div>
                   {q.svg && <div className="pq-fig"><Figure svg={q.svg} style={{ margin: 0 }} /></div>}
+                  <QRest rest={sp.rest} />
                   {type === "mc" && (
                     <div className={"pq-opts " + (opts.every((o) => String(o).length <= 14) ? "two" : "one")} role="group" aria-label={`${nums[qi]}번 보기`}>
                       {opts.map((o, oi) => (
@@ -3682,8 +3798,7 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
             {q.passage && (!prev || prev.passage !== q.passage) && <PassageBox text={q.passage} />}
             <Card style={{ padding: 16 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}><span style={{ fontSize: 14.5, fontWeight: 700, color: C.accent }}>{nums[qi]}번</span><SrcPill src={q.src} /></div>
-              <p style={{ fontSize: 16.5, lineHeight: 1.55, margin: "0 0 14px", whiteSpace: "pre-wrap" }}><M t={branchText(q.text, nums[qi])} />{q.type && q.type !== "mc" && <span style={{ fontSize: 13, color: C.sub, fontWeight: 600 }}> · {QTYPE_KO[q.type]}</span>}</p>
-              <Figure svg={q.svg} />
+              <QCardText text={branchText(q.text, nums[qi])} svg={q.svg} suffix={q.type && q.type !== "mc" && <span style={{ fontSize: 13, color: C.sub, fontWeight: 600 }}> · {QTYPE_KO[q.type]}</span>} />
               {(q.type || "mc") !== "mc" && (
                 <Field value={(typed || {})[q.id] || ""} onChange={(v) => setTyped((t) => ({ ...(t || {}), [q.id]: v }))} placeholder={q.type === "essay" ? "답을 문장으로 적어 주세요" : "답을 적어 주세요"} multiline={q.type === "essay"} rows={q.type === "essay" ? 5 : 2} maxLength={q.type === "essay" ? 2000 : 200} ariaLabel={`${nums[qi]}번 답`} />
               )}
@@ -3728,7 +3843,8 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
 }
 
 /* ── 화면: 결과 ──────────────────────────────── */
-function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, toast, onMyResults, onStudy, loggedIn, resultId, canNote, onMakeNote, saveState, onResend }) {
+/* run.past 가 있으면 분석 리포트 기록에서 다시 연 결과(같은 화면·같은 버튼). readOnly = 선생님이 학생 기록을 볼 때(버튼 없이 보기만) */
+function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, toast, onMyResults, onStudy, loggedIn, resultId, canNote, onMakeNote, saveState, onResend, onRemake, onBack, backLabel, readOnly }) {
   const [reported, setReported] = useState({});   // 문항 id → 신고함
   const report = async (qid) => {
     const pick = window.prompt("어떤 문제가 있나요? 번호를 적어 주세요.\n1 정답이 틀린 것 같아요\n2 문제나 보기에 오류가 있어요\n3 기타", "1");
@@ -3746,6 +3862,10 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
   const isOpen = (id) => (explOpen[id] !== undefined ? explOpen[id] : allExpl);
   const pendingN = result.rows.filter((r) => r.pending).length;   // 서술형: 선생님 채점 대기 — 오답도 점수 분모도 아니다
   const wrong = result.rows.filter((r) => !r.ok && !r.pending);
+  const past = run.past || null;
+  const scoreOnly = !!(past && past.scoreOnly);
+  const wrongN = scoreOnly ? past.wrongN : wrong.length;   // 점수만 남은 기록은 기록의 틀린 수
+  const canRedo = !readOnly && !scoreOnly;
   const rows = showAll || wrong.length === 0 ? result.rows : wrong;
   const rnums = qNums(result.rows.map((r) => r.q));
   const pct = result.total ? Math.round((result.score / result.total) * 100) : 0;
@@ -3759,7 +3879,16 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
   };
 
   return (
-    <Shell toast={toast}>
+    <Shell toast={toast} back={onBack ? backLabel || "분석 리포트" : undefined} backTo={onBack}>
+      {past && (
+        <div role="note" style={{ border: `1px solid ${C.line}`, background: C.card, borderRadius: 14, padding: "10px 14px", marginBottom: 14, fontSize: 14, lineHeight: 1.6, color: C.inkMid }}>
+          <div style={{ fontWeight: 700, color: C.ink }}>{fmtDateTime(past.at)} 응시 기록{readOnly ? " · 보기만" : ""}</div>
+          {scoreOnly && <div>이 기록은 문항이 남아 있지 않아 점수만 볼 수 있어요.</div>}
+          {!scoreOnly && past.missing > 0 && <div>응시 뒤 시험지에서 빠진 {past.missing}문항은 보이지 않아요.</div>}
+          {!scoreOnly && past.changed > 0 && <div>응시 뒤 고쳐진 문항 {past.changed}개는 지금 내용으로 보여요('응시 뒤 고쳐짐' 표시). 맞음·틀림은 그때 채점 그대로예요.</div>}
+          {!scoreOnly && past.noMine && <div>예전 기록이라 그때 고른 보기 위치는 표시하지 않아요. 맞음·틀림은 그대로예요.</div>}
+        </div>
+      )}
       {saveFail && (
         <div role="alert" style={{ border: `1px solid ${C.bad}`, background: C.badSoft, color: C.ink, borderRadius: 14, padding: "12px 14px", marginBottom: 14, fontSize: 14.5, lineHeight: 1.55 }}>
           <div style={{ fontWeight: 800, color: C.bad, marginBottom: 4 }}>서버에 저장되지 않았습니다</div>
@@ -3778,7 +3907,7 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
           <span style={{ color: C.sub, fontSize: 26, fontWeight: 700 }}> / {result.total}</span>
         </div>
         <div style={{ fontSize: 15.5, color: C.sub, marginTop: 8 }}>
-          {pct}점 · 틀린 문제 {wrong.length}개{pendingN ? ` · 채점 대기 ${pendingN}문항` : ""} · {result.paper ? "종이 풀이" : fmtSec(result.sec)}
+          {pct}점 · 틀린 문제 {wrongN}개{pendingN ? ` · 채점 대기 ${pendingN}문항` : ""} · {result.paper ? "종이 풀이" : fmtSec(result.sec)}
         </div>
         <div style={{ marginTop: 12 }}>
           <ProgressBar value={result.score} max={result.total} />
@@ -3786,16 +3915,16 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
         <p style={{ fontSize: 15.5, fontWeight: 600, color: C.ink, margin: "14px 0 0", lineHeight: 1.6 }}>{msg}</p>
       </Card>
 
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+      {!scoreOnly && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
         <h3 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>{showAll || wrong.length === 0 ? "전체 문제" : "틀린 문제"}</h3>
         <div style={{ display: "flex", gap: 2 }}>
           {rows.some((r) => r.q.explain) && <TextBtn tone="sub" onClick={() => { setAllExpl((v) => !v); setExplOpen({}); }}>{allExpl ? "해설 모두 닫기" : "해설 모두 보기"}</TextBtn>}
           {wrong.length > 0 && <TextBtn onClick={() => setShowAll((v) => !v)}>{showAll ? "틀린 것만 보기" : "전체 보기"}</TextBtn>}
         </div>
-      </div>
+      </div>}
 
       <div style={{ display: "grid", gap: 12 }}>
-        {rows.map(({ q, mine, ok, typed: t, pending }, ri) => {
+        {rows.map(({ q, mine, ok, typed: t, pending, changed }, ri) => {
           const qi = result.rows.findIndex((r) => r.q.id === q.id);
           const textQ = q.type === "short" || q.type === "essay";
           const prevQ = ri > 0 ? rows[ri - 1].q : null;
@@ -3807,10 +3936,10 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
                 <span style={{ fontSize: 14.5, fontWeight: 700, color: C.accent }}>{rnums[qi]}번</span>
                 <Badge tone={pending ? "warn" : ok ? "good" : "bad"}>{pending ? "채점 대기 (서술형)" : ok ? "정답" : "오답"}</Badge>
                 {textQ && <Badge>{QTYPE_KO[q.type]}</Badge>}
+                {changed && <Badge tone="warn">응시 뒤 고쳐짐</Badge>}
                 <SrcPill src={q.src} />
               </div>
-              <p style={{ fontSize: 16.5, lineHeight: 1.55, margin: "0 0 14px", whiteSpace: "pre-wrap" }}><M t={branchText(q.text, rnums[qi])} /></p>
-              <Figure svg={q.svg} />
+              <QCardText text={branchText(q.text, rnums[qi])} svg={q.svg} />
               {textQ && (
                 <div style={{ display: "grid", gap: 8, marginBottom: 6 }}>
                   <div style={{ padding: "10px 12px", border: `1px solid ${pending ? C.line : ok ? C.good : C.bad}`, background: pending ? C.field : ok ? C.goodSoft : C.badSoft, borderRadius: 10, fontSize: 15, whiteSpace: "pre-wrap" }}><span style={{ fontSize: 12.5, color: C.sub, display: "block" }}>내 답</span>{t || "(비어 있음)"}</div>
@@ -3841,11 +3970,11 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
                   );
                 })}
               </div>}
-              {!textQ && mine.length === 0 && <p style={{ fontSize: 13.5, color: C.bad, margin: "10px 0 0" }}>답을 고르지 않았습니다.</p>}
-              {(q.explain && !isOpen(q.id) || loggedIn && run.code) && (
+              {!textQ && mine.length === 0 && !(past && past.noMine) && <p style={{ fontSize: 13.5, color: C.bad, margin: "10px 0 0" }}>답을 고르지 않았습니다.</p>}
+              {(q.explain && !isOpen(q.id) || loggedIn && run.code && !readOnly) && (
                 <div style={{ marginTop: 10, display: "flex", gap: 14, flexWrap: "wrap" }}>
                   {q.explain && !isOpen(q.id) && <TextBtn onClick={() => setExplOpen({ ...explOpen, [q.id]: true })} style={{ padding: 0, fontSize: 14 }}>해설 보기</TextBtn>}
-                  {loggedIn && run.code && <TextBtn tone="sub" onClick={() => report(q.id)} disabled={!!reported[q.id]} style={{ padding: 0, fontSize: 13 }}>{reported[q.id] ? "신고함" : "문항 신고"}</TextBtn>}
+                  {loggedIn && run.code && !readOnly && <TextBtn tone="sub" onClick={() => report(q.id)} disabled={!!reported[q.id]} style={{ padding: 0, fontSize: 13 }}>{reported[q.id] ? "신고함" : "문항 신고"}</TextBtn>}
                 </div>
               )}
               {q.explain && isOpen(q.id) && (
@@ -3863,21 +3992,28 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
         })}
       </div>
 
+      {readOnly ? (
+        <div style={{ display: "grid", gap: 10, marginTop: 22 }}>{onBack && <Btn kind="soft" onClick={onBack}>{backLabel || "돌아가기"}</Btn>}</div>
+      ) : (
       <div style={{ display: "grid", gap: 10, marginTop: 22 }}>
-        {wrong.length > 0 ? <Btn onClick={() => onRetryWrong(wrong.map((r) => r.q.id))}>틀린 문제만 다시 풀기</Btn> : <Btn onClick={onHome}>홈으로</Btn>}
-        <div style={{ display: "grid", gridTemplateColumns: loggedIn && onMyResults ? "1fr 1fr" : "1fr", gap: 10 }}>
-          <Btn kind="soft" onClick={onRetryAll}>처음부터 다시</Btn>
+        {canRedo && wrong.length > 0 ? <Btn onClick={() => onRetryWrong(wrong.map((r) => r.q.id))}>틀린 문제만 다시 풀기</Btn> : <Btn onClick={onHome}>홈으로</Btn>}
+        <div style={{ display: "grid", gridTemplateColumns: canRedo && loggedIn && onMyResults ? "1fr 1fr" : "1fr", gap: 10 }}>
+          {canRedo && <Btn kind="soft" onClick={onRetryAll}>처음부터 다시</Btn>}
           {loggedIn && onMyResults && <Btn kind="soft" onClick={onMyResults}>분석 리포트</Btn>}
         </div>
-        {loggedIn && canNote && resultId && wrong.length > 0 && !run.partial && (
+        {canRedo && loggedIn && onRemake && resultId && wrong.length > 0 && !run.partial && (
+          <Btn kind="ghost" onClick={onRemake}>오답 변형 문제 만들기</Btn>
+        )}
+        {loggedIn && canNote && resultId && wrongN > 0 && !run.partial && (
           <Btn kind="ghost" onClick={async () => { if (await onMakeNote(resultId)) setNoteAsked(true); }} disabled={noteAsked}>{noteAsked ? "오답노트 요청됨 · 완료되면 알림" : "이 결과로 오답노트 만들기"}</Btn>
         )}
         <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: "0 18px", marginTop: 4 }}>
           {loggedIn && onStudy && <TextBtn tone="sub" onClick={onStudy}>오답노트 보기</TextBtn>}
           <TextBtn tone="sub" onClick={copyResult}>결과 복사</TextBtn>
-          {wrong.length > 0 && <TextBtn tone="sub" onClick={onHome}>홈으로</TextBtn>}
+          {canRedo && wrong.length > 0 && <TextBtn tone="sub" onClick={onHome}>홈으로</TextBtn>}
         </div>
       </div>
+      )}
     </Shell>
   );
 }
@@ -4838,7 +4974,8 @@ function AdminScreen({ onBack, toast, flash, lite, user, onOpenExam, onCopyExam 
 }
 
 /* 결과 표 + 리포트 (선생·관리자가 학생을 볼 때, 학생이 자기 기록을 볼 때 공용) */
-function ResultsTable({ items, onNote, overall }) {
+/* onOpen(it): 줄(휴대폰은 카드 전체)을 누르면 그 응시의 결과 화면을 다시 연다 */
+function ResultsTable({ items, onNote, overall, onOpen }) {
   if (!items.length) return <p style={{ color: C.sub, fontSize: 14.5 }}>아직 응시 기록이 없습니다.</p>;
   /* 평균 정답률 = 맞은 문항 합 ÷ 문항 합(과목별 정답률·홈과 같은 계산). overall 을 받으면 시험지 전체 오답노트까지 넣은 값 */
   const sc = items.reduce((a, r) => ({ c: a.c + r.score, t: a.t + r.total }), { c: 0, t: 0 });
@@ -4852,22 +4989,25 @@ function ResultsTable({ items, onNote, overall }) {
           const wait = Array.isArray(it.detail) ? it.detail.filter((d) => d.p).length : 0;
           const canNote = onNote && Array.isArray(it.detail) && it.detail.some((d) => !d.ok && !d.p);
           return (
-            <div key={it.id} style={{ display: "flex", alignItems: "center", gap: 10, background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: "10px 14px" }}>
+            <div key={it.id} className={onOpen ? "em-rt-open" : undefined} role={onOpen ? "button" : undefined} tabIndex={onOpen ? 0 : undefined} aria-label={onOpen ? `${it.title || it.code} ${fmtDate(it.at)} 결과 보기` : undefined}
+              onClick={onOpen ? () => onOpen(it) : undefined} onKeyDown={onOpen ? (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); onOpen(it); } } : undefined}
+              style={{ display: "flex", alignItems: "center", gap: 10, background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: "10px 14px", cursor: onOpen ? "pointer" : undefined }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 15, fontWeight: 700, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.title || it.code}</div>
-                <div style={{ fontSize: 12.5, color: C.sub, marginTop: 2 }}>{fmtDate(it.at)} · {fmtRunTime(it)}{wait ? ` · 채점 대기 ${wait}` : ""}{canNote && <> · <TextBtn onClick={() => onNote(it.id)} style={{ fontSize: 12.5, padding: 0, minHeight: 0 }}>오답노트</TextBtn></>}</div>
+                <div style={{ fontSize: 12.5, color: C.sub, marginTop: 2 }}>{fmtDate(it.at)} · {fmtRunTime(it)}{wait ? ` · 채점 대기 ${wait}` : ""}{canNote && <> · <TextBtn onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); onNote(it.id); }} style={{ fontSize: 12.5, padding: 0, minHeight: 0 }}>오답노트</TextBtn></>}</div>
               </div>
               <div style={{ fontSize: 18, fontWeight: 800, color: it.score === it.total ? C.good : C.ink, flex: "0 0 auto" }}>{it.score}<span style={{ fontSize: 13, color: C.sub, fontWeight: 600 }}>/{it.total}</span></div>
+              {onOpen && <span aria-hidden="true" style={{ color: C.sub, fontSize: 20, lineHeight: 1, flex: "0 0 auto" }}>›</span>}
             </div>
           );
         })}
       </div>
       <Card style={{ padding: 8 }} className="em-rt-table">
         <div className="em-tbl-wrap"><table className="em-tbl" style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-          <thead><tr>{["때", "시험지", "점수", "시간"].concat(onNote ? [""] : []).map((h, i) => <th key={i} style={{ textAlign: "left", padding: "6px 8px", color: C.sub, fontWeight: 600, borderBottom: `1px solid ${C.line}` }}>{h}</th>)}</tr></thead>
+          <thead><tr>{["때", "시험지", "점수", "시간"].concat(onNote || onOpen ? [""] : []).map((h, i) => <th key={i} style={{ textAlign: "left", padding: "6px 8px", color: C.sub, fontWeight: 600, borderBottom: `1px solid ${C.line}` }}>{h}</th>)}</tr></thead>
           <tbody>{items.map((it) => (
-            <tr key={it.id}><td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{fmtDate(it.at)}</td><td className="em-wrap" style={{ padding: "6px 8px" }}>{it.title || it.code}</td><td style={{ padding: "6px 8px", whiteSpace: "nowrap", fontWeight: 700, color: it.score === it.total ? C.good : C.ink }}>{it.score}/{it.total}{Array.isArray(it.detail) && it.detail.some((d) => d.p) ? <span style={{ fontWeight: 500, color: C.warn, fontSize: 12.5 }}> · 대기 {it.detail.filter((d) => d.p).length}</span> : null}</td><td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{fmtRunTime(it)}</td>
-              {onNote && <td style={{ padding: "4px 6px", whiteSpace: "nowrap" }}>{Array.isArray(it.detail) && it.detail.some((d) => !d.ok && !d.p) && <TextBtn onClick={() => onNote(it.id)} style={{ fontSize: 13 }}>오답노트</TextBtn>}</td>}
+            <tr key={it.id} className={onOpen ? "em-rt-open" : undefined} onClick={onOpen ? () => onOpen(it) : undefined} style={onOpen ? { cursor: "pointer" } : undefined}><td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{fmtDate(it.at)}</td><td className="em-wrap" style={{ padding: "6px 8px" }}>{it.title || it.code}</td><td style={{ padding: "6px 8px", whiteSpace: "nowrap", fontWeight: 700, color: it.score === it.total ? C.good : C.ink }}>{it.score}/{it.total}{Array.isArray(it.detail) && it.detail.some((d) => d.p) ? <span style={{ fontWeight: 500, color: C.warn, fontSize: 12.5 }}> · 대기 {it.detail.filter((d) => d.p).length}</span> : null}</td><td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{fmtRunTime(it)}</td>
+              {(onNote || onOpen) && <td style={{ padding: "4px 6px", whiteSpace: "nowrap" }}>{onOpen && <TextBtn onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); onOpen(it); }} style={{ fontSize: 13 }}>결과 보기</TextBtn>}{onNote && Array.isArray(it.detail) && it.detail.some((d) => !d.ok && !d.p) && <TextBtn onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); onNote(it.id); }} style={{ fontSize: 13 }}>오답노트</TextBtn>}</td>}
             </tr>
           ))}</tbody>
         </table></div>
@@ -4959,7 +5099,7 @@ function remakeByShuffle(q) {
   }
   return { ...q, options: perm.map((i) => q.options[i]), answers: q.answers.map((a) => perm.indexOf(a)).sort((x, y) => x - y) };
 }
-function WrongRemakeModal({ items, studentId, user, onClose, onPractice, onSave, flash }) {
+function WrongRemakeModal({ items, studentId, user, onClose, onPractice, onSave, flash, autoOpen }) {
   /* 시험지마다 가장 최근 기록 하나 */
   const exams = useMemo(() => {
     const seen = {};
@@ -4984,6 +5124,7 @@ function WrongRemakeModal({ items, studentId, user, onClose, onPractice, onSave,
     ex.questions.forEach((q) => { const d = dm.get(String(q.id)); s0[q.id] = !!d && !d.ok && !d.p; });
     setPick(it); setSrc(ex); setSel(s0);
   };
+  useEffect(() => { if (autoOpen && exams.length === 1) open(exams[0]); }, []);   // 결과 화면에서 연 경우: 그 시험지로 바로
   const chosen = src ? src.questions.filter((q) => sel[q.id]) : [];
   const vnums = src ? qNums(src.questions) : [];
   const build = async () => {
@@ -5105,13 +5246,26 @@ function StudentsScreen({ user, onBack, toast, flash, exams, onRemakePractice, o
   const [report, setReport] = useState(null);
   const [busy, setBusy] = useState(false);
   const [tNames, setTNames] = useState({});   // 선생님 아이디 → 이름(관리자 화면의 담당 표시)
+  const [past, setPast] = useState(null);   // 학생 기록 한 건의 결과 화면(보기만)
+  const openPast = async (it) => {
+    if (busy) return;
+    let src = null;
+    if (Array.isArray(it.detail) && it.detail.length) {
+      setBusy(true);
+      const r = await remote().quizReview(it.code, detail.student.id);
+      setBusy(false);
+      if (r.ok) src = parsePayload(JSON.stringify(r.quiz));
+      else if (r.error !== "not_found" && r.error !== "corrupt") return flash(errMsg(r));
+    }
+    setPast(pastResult(it, src)); window.scrollTo(0, 0);
+  };
   useEffect(() => { (async () => { const r = await remote().userList(); if (!r.ok) return flash(errMsg(r)); setStudents(r.users.filter((u) => u.role === "student")); setTNames(Object.fromEntries(r.users.filter((u) => u.role !== "student").map((u) => [u.id, u.name]))); })(); }, []);
   const open = async (st) => {
     setBusy(true);
     const r = await remote().studentResults(st.id);
     setBusy(false);
     if (!r.ok) return flash(errMsg(r));
-    setReport(null); setDetail(r);
+    setReport(null); setPast(null); setDetail(r);
   };
   const openReport = async () => {
     setBusy(true);
@@ -5120,6 +5274,8 @@ function StudentsScreen({ user, onBack, toast, flash, exams, onRemakePractice, o
     if (!r.ok) return flash(r.error === "no_report" ? (sf.sub ? `아직 ${sf.sub} 리포트가 없습니다. '${sf.sub} 리포트 만들기'를 눌러 주세요.` : "아직 리포트가 만들어지지 않았습니다. 보통 응시 후 10분 안에 만들어집니다.") : errMsg(r));
     setReport(r.html);
   };
+  if (detail && past)
+    return <ResultScreen run={past.run} result={past.result} readOnly loggedIn flash={flash} toast={toast} onBack={() => setPast(null)} backLabel={detail.student.name} onHome={() => setPast(null)} onRetryWrong={() => {}} onRetryAll={() => {}} />;
   if (detail && report !== null)
     return (
       <Shell back={detail.student.name} backTo={() => setReport(null)} toast={toast}>
@@ -5155,7 +5311,7 @@ function StudentsScreen({ user, onBack, toast, flash, exams, onRemakePractice, o
         )}
         <TrendChart items={sf.items} notes={sf.notes} />
         <BreakdownChart items={sf.items} quizzes={detail.quizzes} notes={sf.notes} />
-        <ResultsTable items={sf.items} overall={aggregateResults(sf.items, detail.quizzes, sf.notes).overall} />
+        <ResultsTable items={sf.items} onOpen={openPast} overall={aggregateResults(sf.items, detail.quizzes, sf.notes).overall} />
         {remakeOpen && <WrongRemakeModal items={sf.items} studentId={detail.student.id} user={user} flash={flash} onClose={() => setRemakeOpen(false)} onPractice={onRemakePractice} onSave={onRemakeSave} />}
       </Shell>
     );
@@ -5176,7 +5332,7 @@ function StudentsScreen({ user, onBack, toast, flash, exams, onRemakePractice, o
   );
 }
 
-function MyResultsScreen({ user, onBack, toast, flash, onPractice, onMakeNote, onWrongBank, onRemakePractice, onRemakeSave }) {
+function MyResultsScreen({ user, onBack, toast, flash, onPractice, onMakeNote, onWrongBank, onRemakePractice, onRemakeSave, onOpenResult }) {
   const [remakeOpen, setRemakeOpen] = useState(false);
   const repOn = user.role === "admin" || !!user.repOn;
   const [detail, setDetail] = useState(null);
@@ -5250,7 +5406,7 @@ function MyResultsScreen({ user, onBack, toast, flash, onPractice, onMakeNote, o
           </>
         );
       })()}
-      {detail === null ? <p style={{ color: C.sub }}>불러오는 중…</p> : <ResultsTable items={sf.items} onNote={onMakeNote} overall={aggregateResults(sf.items, detail.quizzes, sf.notes).overall} />}
+      {detail === null ? <p style={{ color: C.sub }}>불러오는 중…</p> : <ResultsTable items={sf.items} onNote={onMakeNote} onOpen={onOpenResult} overall={aggregateResults(sf.items, detail.quizzes, sf.notes).overall} />}
     </Shell>
   );
 }
@@ -5374,7 +5530,9 @@ function ExamMaker() {
         if (meR.ok) {
           authSet({ token: a.token, user: meR.user }); setUser(meR.user); if (meR.user.name) setName(meR.user.name); await loadServerExams(); flushQueue(meR.user.id);
           const h = (INITIAL_HASH.match(/^#\/(\w+)/) || [])[1];
-          if (RESTORE_SCREENS.includes(h)) setScreen(h);
+          const pid = (INITIAL_HASH.match(/^#\/result\/(\d+)$/) || [])[1];
+          if (pid) { setScreen("myresults"); openPastRef.current(pid, meR.user); }   // 새로고침: 지난 결과 화면을 다시(그 아래는 분석 리포트)
+          else if (RESTORE_SCREENS.includes(h)) setScreen(h);
         }
         else { authSet(null); const pg = await remote().ping(); setNeedSetup(!!(pg && pg.setup)); }
       } else {
@@ -5405,7 +5563,7 @@ function ExamMaker() {
     return ok;
   };
 
-  const snapOf = (e) => JSON.stringify({ ...e, updatedAt: 0 });
+  const snapOf = (e) => JSON.stringify({ ...e, updatedAt: 0, autoShare: undefined });   // autoShare(저장 때 공유 코드 만들기)는 편집 화면에만 있는 표시
   const dirty = useMemo(() => (draft ? snapOf(draft) !== savedSnap : false), [draft, savedSnap]);
 
   /* 브라우저 뒤로가기·앞으로가기: 화면을 주소(#/화면)와 맞춘다. 되살릴 상태가 없는 화면(편집·풀이·결과)은 홈으로 */
@@ -5416,7 +5574,7 @@ function ExamMaker() {
   const firstHash = useRef(true);
   const replaceNext = useRef(false);
   useEffect(() => {
-    const want = "#/" + screen;
+    const want = "#/" + screen + (screen === "result" && run && run.past ? "/" + run.past.id : "");
     if (location.hash !== want) {
       if (firstHash.current || replaceNext.current) history.replaceState(null, "", want); else history.pushState(null, "", want);
     }
@@ -5429,6 +5587,8 @@ function ExamMaker() {
       const cur = stRef.current;
       if (target === cur.screen) return;
       if (cur.screen === "editor" && cur.dirty && !window.confirm("저장하지 않은 변경이 있습니다. 나갈까요?")) { history.pushState(null, "", "#/editor"); return; }
+      const pastId = (location.hash.match(/^#\/result\/(\d+)$/) || [])[1];
+      if (target === "result" && pastId && !(cur.run && cur.run.past && cur.run.past.id === pastId)) { openPastRef.current(pastId); return; }   // 앞으로 가기로 다른 지난 결과
       const blocked = !SCREENS.includes(target) || (can[target] && !can[target](cur));
       if (blocked) replaceNext.current = true;
       /* 15) 풀이 중 뒤로가기: 답은 기기에 저장돼 있으니 안내만 */
@@ -5441,8 +5601,10 @@ function ExamMaker() {
   }, []);
 
   /* 편집 */
-  const openEditor = (exam, isNew) => {
+  const openEditor = (exam, isNew, noAutoShare) => {
     exam = withOwnOptions(exam);
+    /* 새 시험지는 처음 저장할 때 공유 코드를 바로 만든다(2026-12-05 사용자 지시). 편집 화면 체크로 끌 수 있음. 복제·가져오기는 해당 없음 */
+    if (isNew && !noAutoShare && !exam.code && remote().kind === "server" && user && can(user, "share")) exam = { ...exam, autoShare: true };
     setDraft(exam);
     setSavedSnap(isNew ? null : snapOf(exam));
     setScreen("editor");
@@ -5501,7 +5663,8 @@ function ExamMaker() {
     setScreen("take");
     window.scrollTo(0, 0);
   };
-  const remakeSave = (ex) => { openEditor(ex, true); flash("편집 화면에서 저장하면 내 시험지에 들어갑니다. 공유·배정도 여기서 할 수 있습니다."); };
+  const remakeSave = (ex) => { openEditor(ex, true, true);   // 오답 변형은 복제처럼 자동 공유 안 함(남의 시험지 문항을 옮긴 것)
+    flash("편집 화면에서 저장하면 내 시험지에 들어갑니다. 공유·배정도 여기서 할 수 있습니다."); };
   const practiceExam = (scope, subject) => { setGenInit(scope); openEditor(normalizeExam({ id: uid(), subject: subject || "", title: `약점 보완 · ${scope}`.slice(0, 80) }), true); };
   const openExam = (id) => {
     const e = exams.find((x) => x.id === id);
@@ -5510,23 +5673,36 @@ function ExamMaker() {
 
   const upsert = (list, item) => (list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [item, ...list]);
 
+  const savingRef = useRef(false);   // 저장 버튼 두 번: 공유 코드가 두 개 생기지 않게 한 번만
   const saveDraft = async (silent) => {
-    if (!draft) return false;
-    const next = { ...draft, updatedAt: Date.now() };
-    setDraft(next);
+    if (!draft || savingRef.current) return false;
+    savingRef.current = true;
+    try { return await saveDraftNow(silent); } finally { savingRef.current = false; }
+  };
+  const saveDraftNow = async (silent) => {
+    const { autoShare, ...base } = draft;
+    const next = { ...base, updatedAt: Date.now() };
+    setDraft(autoShare !== undefined ? { ...next, autoShare } : next);
     const ok = await persist(upsert(exams, next));
     if (ok) {
       setSavedSnap(snapOf(next));
-      if (!silent) flash("저장했습니다.");
+      /* 새 시험지: 문제가 다 채워져 있으면 저장하면서 공유 코드도 만든다. 덜 채워졌으면 다음 저장 때 다시 */
+      if (autoShare && !next.code && !problemsOf(next).length) {
+        const code = await shareDraft(next);
+        if (code) { flash(`저장했습니다. 공유 코드 ${code}`); return true; }
+        return true;   // 공유 실패 안내는 shareDraft 가 띄움(저장은 됨, 체크는 남아 다음 저장 때 다시)
+      }
+      if (!silent) flash(autoShare && !next.code ? "저장했습니다. 문제를 다 채운 뒤 이 화면에서 다시 저장하면 공유 코드가 만들어집니다." : "저장했습니다.");
     }
     return ok;
   };
 
-  const shareDraft = async () => {
-    if (!draft) return null;
+  const shareDraft = async (base0) => {
+    if (!draft && !base0) return null;
+    const { autoShare, ...d } = base0 || draft;
     setBusy(true);
-    const payload = { ...payloadOf(draft), sharedAt: Date.now() };
-    let r = await remote().share(draft.code, draft.ownerKey, payload);
+    const payload = { ...payloadOf(d), sharedAt: Date.now() };
+    let r = await remote().share(d.code, d.ownerKey, payload);
     if (!r.ok && r.error === "bad_key") {
       flash("수정 권한이 없어 새 코드로 공유합니다.");
       r = await remote().share(null, null, payload);
@@ -5536,7 +5712,7 @@ function ExamMaker() {
       flash(errMsg(r));
       return null;
     }
-    const next = { ...draft, code: r.code, ownerKey: r.key || draft.ownerKey, sharedHash: hashOf(draft), sharedAt: payload.sharedAt, updatedAt: Date.now() };
+    const next = { ...d, code: r.code, ownerKey: r.key || d.ownerKey, sharedHash: hashOf(d), sharedAt: payload.sharedAt, updatedAt: Date.now() };
     setDraft(next);
     await persist(upsert(exams, next));
     setSavedSnap(snapOf(next));
@@ -5702,7 +5878,9 @@ function ExamMaker() {
     if (trimmed) store.set("name", trimmed);
     /* 출제자에게 결과 전달. 고른 보기(m)는 섞기 전 원본 번호로 되돌려 보내고 v:2 로 표시한다 */
     const toOrig = (q, arr) => arr.map((i) => (q.perm && q.perm[i] != null ? q.perm[i] : i)).sort((a, b) => a - b);
-    const entry = { v: 2, name: trimmed, score, total, pending: pendingN, sec: Math.round(sec), ...(paper ? { paper: 1 } : {}), detail: rows.map((r) => ({ q: r.q.id, m: toOrig(r.q, r.mine), ok: r.ok, ...(r.typed !== undefined ? { t: r.typed.slice(0, 500) } : {}), ...(r.pending ? { p: true } : {}) })) };
+    const srcQ = new Map(((run.src && run.src.questions) || []).map((q) => [String(q.id), q]));
+    const sigOf = (q) => { const s0 = srcQ.get(String(q.id)); return s0 ? { h: qSig(s0, run.src.options) } : {}; };
+    const entry = { v: 2, name: trimmed, score, total, pending: pendingN, sec: Math.round(sec), ...(paper ? { paper: 1 } : {}), detail: rows.map((r) => ({ q: r.q.id, m: toOrig(r.q, r.mine), ok: r.ok, ...(r.typed !== undefined ? { t: r.typed.slice(0, 500) } : {}), ...(r.pending ? { p: true } : {}), ...sigOf(r.q) })) };
     const id = Date.now();
     entry.cid = String(id);
     await sendResult({ code: run.code, entry, id });
@@ -5728,6 +5906,36 @@ function ExamMaker() {
     setScreen("take");
     window.scrollTo(0, 0);
   };
+
+  /* 분석 리포트 기록 → 그때 결과 화면 다시 열기. it = 기록 한 건(studentResults 항목) 또는 id 만(새로고침·앞으로 가기) */
+  const [remakeItems, setRemakeItems] = useState(null);   // 결과 화면의 '오답 변형 문제 만들기' 창
+  useEffect(() => { setRemakeItems(null); }, [screen, run]);   // 화면·결과가 바뀌면 닫는다(뒤로 가기 뒤 다른 기록에서 다시 뜨지 않게)
+  const pastBusy = useRef(false);
+  const openPast = async (itOrId, u) => {
+    const me = u || user;
+    if (!me || pastBusy.current) return;
+    pastBusy.current = true;
+    try {
+      let it = typeof itOrId === "object" ? itOrId : null;
+      if (!it) {
+        const rr = await remote().studentResults(me.id);
+        it = rr.ok ? (rr.items || []).find((x) => String(x.id) === String(itOrId)) : null;
+        if (!it) { flash(rr.ok ? "그 응시 기록을 찾을 수 없어요." : errMsg(rr)); replaceNext.current = true; setScreen("myresults"); return; }
+      }
+      let src = null;
+      if (Array.isArray(it.detail) && it.detail.length) {
+        const r = await remote().quizReview(it.code);
+        if (r.ok) src = parsePayload(JSON.stringify(r.quiz));
+        else if (r.error !== "not_found" && r.error !== "corrupt") { flash(errMsg(r)); return; }   // 네트워크 등: 점수만으로 열지 않고 다시 누르게
+      }
+      const p = pastResult(it, src);
+      setRun(p.run); setResult(p.result); setResultId(p.run.past.id); setSaveState(null); pendingRef.current = null;
+      setPicked({}); setTyped({});
+      setScreen("result");
+      window.scrollTo(0, 0);
+    } finally { pastBusy.current = false; }
+  };
+  const openPastRef = useRef(openPast); openPastRef.current = openPast;
 
   const goHome = () => {
     setDraft(null);
@@ -5805,7 +6013,7 @@ function ExamMaker() {
 
   if (screen === "admin") return <>{<AdminScreen onBack={goHome} toast={toast} flash={flash} lite={!!user && user.role !== "admin"} user={user} onCopyExam={copyExamIn} onOpenExam={(e) => openEditor(JSON.parse(JSON.stringify(normalizeExam(e))), false)} />}{chrome}</>;
   if (screen === "students") return <>{<StudentsScreen user={user} onBack={goHome} toast={toast} flash={flash} exams={exams} onRemakePractice={practiceNow} onRemakeSave={remote().kind === "server" ? remakeSave : null} />}{chrome}</>;
-  if (screen === "myresults") return <>{<MyResultsScreen user={user} onBack={goHome} toast={toast} flash={flash} onPractice={practiceExam} onMakeNote={canNote() ? makeNote : null} onWrongBank={remote().kind === "server" ? wrongBank : null} onRemakePractice={remote().kind === "server" ? practiceNow : null} onRemakeSave={remakeSave} />}{chrome}</>;
+  if (screen === "myresults") return <>{<MyResultsScreen user={user} onBack={goHome} toast={toast} flash={flash} onPractice={practiceExam} onMakeNote={canNote() ? makeNote : null} onWrongBank={remote().kind === "server" ? wrongBank : null} onRemakePractice={remote().kind === "server" ? practiceNow : null} onRemakeSave={remakeSave} onOpenResult={remote().kind === "server" ? openPast : null} />}{chrome}</>;
 
   const overlays = (
     <>
@@ -5884,7 +6092,7 @@ function ExamMaker() {
           dirty={dirty}
           busy={busy}
           onSave={() => saveDraft(false)}
-          onShare={shareDraft}
+          onShare={() => shareDraft()}
           onBack={goHome}
           onExport={exportOne}
           onPrint={(d) => setPrintSrc(d)}
@@ -5905,8 +6113,14 @@ function ExamMaker() {
   if (screen === "take" && run)
     return <>{<TakeScreen run={run} picked={picked} togglePick={togglePick} typed={typed} setTyped={setTyped} name={name} setName={setName} onSubmit={submit} onExit={() => { if (!run.partial && !run.preview && (Object.keys(picked).length || Object.values(typed || {}).some(Boolean))) flash("푼 답은 이 기기에 저장돼 같은 코드로 다시 열면 이어서 풉니다."); goHome(); }} toast={toast} onPrint={(d, noKey) => setPrintSrc({ ...d, noKey: !!noKey })} user={user} onManualDone={(r) => { flash(`결과를 기록했습니다. ${r.score}/${r.total}`); setScreen("myresults"); }} onPaper={(v) => setRun((x) => ({ ...x, paper: !!v }))} />}{chrome}</>;
 
-  if (screen === "result" && result && run)
-    return <>{<ResultScreen run={run} result={result} onRetryWrong={retryWrong} onRetryAll={retryAll} onHome={goHome} flash={flash} toast={toast} loggedIn={remote().kind === "server" && !!user} onMyResults={() => setScreen("myresults")} onStudy={() => setScreen("study")} resultId={resultId} canNote={canNote()} onMakeNote={makeNote} saveState={run.partial || run.preview ? null : saveState} onResend={() => sendResult(pendingRef.current)} />}{chrome}</>;
+  if (screen === "result" && result && run) {
+    const loggedIn = remote().kind === "server" && !!user;
+    /* 오답 변형: 이 응시 한 건으로 창을 바로 연다(기록의 문항 id·정오만 쓰므로 방금 낸 결과도 같은 모양으로) */
+    const remakeIt = { id: resultId, code: run.code, title: run.title, at: run.past ? run.past.at : Date.now(), score: result.score, total: result.total, detail: result.rows.map((r) => ({ q: r.q.id, ok: r.ok, ...(r.pending ? { p: true } : {}) })) };
+    return <>{<ResultScreen run={run} result={result} onRetryWrong={retryWrong} onRetryAll={retryAll} onHome={goHome} flash={flash} toast={toast} loggedIn={loggedIn} onMyResults={() => setScreen("myresults")} onStudy={() => setScreen("study")} resultId={resultId} canNote={canNote()} onMakeNote={makeNote} saveState={run.partial || run.preview || run.past ? null : saveState} onResend={() => sendResult(pendingRef.current)}
+      onRemake={loggedIn && run.code && !run.partial && !run.preview ? () => setRemakeItems([remakeIt]) : null} onBack={run.past ? () => setScreen("myresults") : null} backLabel="분석 리포트" />}
+      {remakeItems && <WrongRemakeModal items={remakeItems} autoOpen user={user} flash={flash} onClose={() => setRemakeItems(null)} onPractice={practiceNow} onSave={remakeSave} />}{chrome}</>;
+  }
 
   return (
     <Shell back="홈으로" backTo={goHome} toast={toast}>
