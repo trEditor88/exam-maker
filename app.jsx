@@ -164,6 +164,8 @@ body.em-has-nav .em-page{padding-bottom:104px !important;}
 .eb-types{top:46px;right:0;}
 .pq-h{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;padding-right:32px;} .pq-n{font-weight:800;font-size:16px;white-space:nowrap;} .pq-t{font-weight:700;white-space:pre-wrap;flex:1;min-width:0;} .pq-sub{color:#6E6E73;font-weight:400;font-size:13px;}
 .pq-src{flex:0 0 auto;font-size:12px;font-weight:700;color:#6E6E73;border:1px solid #D5D5DA;border-radius:99px;padding:1px 8px;white-space:nowrap;}
+.em-gen-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:1px;animation:emGenPulse 1.4s ease-in-out infinite;} @keyframes emGenPulse{0%,100%{opacity:1}50%{opacity:.25}} @media (prefers-reduced-motion:reduce){.em-gen-dot{animation:none}}
+.pq-src.pq-new{color:#1A7F37;border-color:#9AD3A9;background:#EEF8F0;} .pq-src.pq-weak{color:#9A5B00;border-color:#E7C48A;background:#FFF7E8;max-width:180px;overflow:hidden;text-overflow:ellipsis;}
 .em-pq.on .pq-ed{cursor:text;border-radius:4px;} .em-pq.on .pq-ed:hover,.pp-ttl .pq-ed:hover,.pp-box .pq-ed:hover{background:#E8F1FB;cursor:text;} .pq-ph{color:#A1A1A6;font-weight:400;}
 .pq-in{width:100%;box-sizing:border-box;font:inherit;color:inherit;background:#fff;border:1.5px solid #0066CC;border-radius:6px;padding:2px 6px;resize:none;overflow:hidden;outline:none;display:block;}
 .pq-opts{display:grid;gap:4px 14px;margin:0 0 4px 2px;} .pq-opts.two{grid-template-columns:1fr 1fr;} .pq-o{display:flex;gap:6px;min-width:0;} .pq-ot{flex:1;min-width:0;} .pq-m{color:var(--pac);font-weight:700;}
@@ -393,6 +395,7 @@ const serverRemote = {
   jobReady: (id) => apiPost({ action: "jobReady", id }),
   jobList: () => apiGet({ action: "jobList" }),
   jobCancel: (id) => apiPost({ action: "jobCancel", id }),
+  jobRetry: (id) => apiPost({ action: "jobRetry", id }),
   noteList: () => apiGet({ action: "noteList" }),
   noteSeen: (ids) => apiPost({ action: "noteSeen", ids }),
   textbookGet: (school, year) => apiGet({ action: "textbookGet", school, year }),
@@ -512,6 +515,8 @@ const ERR = {
   no_admin: "알림을 받을 관리자 계정이 없습니다.",
   bad_note: "알림 제목이나 내용을 적어 주세요.",
   job_started: "이미 처리가 시작된 작업이라 취소할 수 없습니다.",
+  job_busy: "이 시험지는 이미 문제를 만드는 중이에요. 끝난 뒤 다시 요청해 주세요.",
+  gen_stale: "이 시험지에 새로 만든 문항이 들어와 있어요. 목록을 다시 불러왔으니 열어서 다시 고쳐 주세요.",
   bad_scope: "범위를 적어 주세요.",
   no_photo: "사진을 한 장 이상 골라 주세요.",
   too_many: "사진 수 한도를 넘었습니다(기본 10장, 확장 생성 권한은 30장).",
@@ -643,6 +648,42 @@ function aggregateResults(items, quizzes, notes) {
     subs: Object.entries(bySub).map(([k, v]) => ({ k, pct: pct(v), n: v.t, runs: v.n })).sort((a, b) => a.pct - b.pct),
     tags: Object.entries(byTag).filter(([, v]) => v.t >= 2).map(([k, v]) => ({ k, pct: pct(v), n: v.t })).sort((a, b) => a.pct - b.pct),
   };
+}
+/* 약점 목록을 만드는 한 곳(2026-12-05). 분석 리포트 '추천 학습' 카드와 AI 문제 만들기 '내 분석 리포트 반영'이 같이 쓴다.
+   src = studentResults 응답에서 쓸 기록 {items, quizzes, notes, report} — 나중에 '리포트에 넣을 기록 고르기'가 생기면 여기로 들어오는 items·notes 만 바꾸면 된다.
+   o.subject: 그 과목 기록만(리포트 전체 요약의 약점은 과목을 모르니 뺌). o.scope: 과목이 없을 때 범위 글에 과목 이름이 있으면 그 과목, 없으면 범위 낱말과 겹치는 약점만.
+   돌려주는 값 [{k, why}] — why: '리포트' | '정답률 n%' | '오답노트 n번' */
+const WEAK_STOP = new Set(["단원", "범위", "문제", "시험", "중간", "기말", "고사", "학년", "학기", "전체", "기본", "개념", "자료", "내용", "고1", "고2", "고3", "중1", "중2", "중3"]);
+function weakPoints(src, o) {
+  const opt = o || {}, quizzes = src.quizzes || {};
+  let items = src.items || [], notes = src.notes || [];
+  const subjOf = (it) => String((quizzes[it.code] || {}).subject || "").trim();
+  let subj = String(opt.subject || "").trim();
+  const scope = String(opt.scope || "").trim();
+  if (!subj && scope) {   // 범위 글에 내가 푼 과목 이름이 있으면 그 과목으로
+    const subs = [...new Set([...items.map(subjOf), ...notes.map((n) => String(n.subject || "").trim())].filter(Boolean))];
+    const words = scope.split(/[^0-9A-Za-z가-힣]+/).map((w) => w.replace(/^[0-9]+/, "")).filter((w) => w.length >= 2 && !WEAK_STOP.has(w));   // "1단원" → "단원"(흔한 낱말이라 뺌)
+    subj = subs.sort((a, b) => b.length - a.length).find((x) => words.some((w) => w.startsWith(x))) || "";   // 낱말 앞머리로만("한국어"는 국어가 아님)
+    if (!subj) {   // 과목 이름이 없으면("이차방정식"): 내가 푼 시험지 중 제목이 범위 낱말과 겹치는 것들의 과목 — 한 과목이 뚜렷할 때만(2등의 2배 넘게)
+      const cnt = {};
+      items.forEach((it) => { const q = quizzes[it.code] || {}, t = String(q.title || it.title || ""), s = subjOf(it); if (s && words.some((w) => t.includes(w))) cnt[s] = (cnt[s] || 0) + 1; });
+      const rank = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+      subj = rank.length && (rank.length === 1 || cnt[rank[0]] > 2 * cnt[rank[1]]) ? rank[0] : "";
+    }
+  }
+  if (subj) { items = items.filter((it) => subjOf(it) === subj); notes = notes.filter((n) => String(n.subject || "").trim() === subj); }
+  const agg = aggregateResults(items, quizzes, notes);
+  const out = [];
+  const add = (k, why) => { const t = String(k || "").replace(/\s+/g, " ").trim().slice(0, 40); if (t && !out.some((x) => x.k === t)) out.push({ k: t, why }); };
+  if (!subj && !opt.subject && src.report && src.report.summary && Array.isArray(src.report.summary.weak)) src.report.summary.weak.forEach((k) => add(k, "리포트"));
+  agg.tags.filter((t) => t.pct < 60).forEach((t) => add(t.k, `정답률 ${t.pct}%`));
+  agg.noteTopics.filter((t) => t.n >= 2).forEach((t) => add(t.k, `오답노트 ${t.n}번`));
+  let list = out;
+  if (!subj && scope) {   // 과목을 못 정했으면 범위 낱말과 겹치는 약점만(다른 과목 약점이 섞이지 않게)
+    const words = scope.split(/[^0-9A-Za-z가-힣]+/).filter((w) => w.length >= 2 && !WEAK_STOP.has(w));
+    list = out.filter((x) => words.some((w) => x.k.includes(w) || (x.k.length >= 2 && w.includes(x.k))));
+  }
+  return list.slice(0, opt.max || 6);
 }
 /* 난이도: 기초 → 기본 → 발전 → 심화. 인쇄 양식 색(초록·파랑·노랑·빨강)에 쓰인다 */
 const LEVELS = ["기초", "기본", "발전", "심화"];
@@ -870,7 +911,13 @@ function normalizeQuestion(q, nOpt) {
     answerText: asStr(src.answerText),                          // 주관식 정답(| 로 여러 개) / 서술형 모범 답안
     tags: Array.isArray(src.tags) ? src.tags.map(asStr).map((t) => t.trim()).filter(Boolean).slice(0, 8) : [],
     src: asStr(src.src).slice(0, 20),                            // 원본 문제 번호(변형 문제). 문제 글에 넣지 않고 오른쪽 위 알약으로 표시
+    ...(asStr(src.weak).trim() ? { weak: asStr(src.weak).trim().slice(0, 40) } : {}),   // 분석 리포트 반영으로 만든 문항: 겨냥한 약점 이름(편집 화면 표시, 공유본에는 안 들어감)
   };
+}
+/* 서버가 발주 문항을 넣은 표시(jobs.js examAppend): {at, job, ids, n, dropped, seen}. 저장할 때 at 을 그대로 보내야 서버가 옛 사본으로 덮어쓰지 않았다고 본다 */
+function normGen(g) {
+  if (!g || typeof g !== "object" || !(Number(g.at) > 0)) return null;
+  return { at: Number(g.at), job: asStr(g.job).slice(0, 20), ids: Array.isArray(g.ids) ? g.ids.map(asStr).slice(0, 200) : [], n: Math.max(0, Math.floor(Number(g.n) || 0)), dropped: Math.max(0, Math.floor(Number(g.dropped) || 0)), seen: !!g.seen, ...(g.undone ? { undone: true } : {}) };
 }
 
 /* 옛 "[변형]" 시험지는 문제 글 앞에 원본 번호("08 ", "01 (2) ")가 붙어 있었다 → src 로 옮긴다 */
@@ -902,6 +949,8 @@ function normalizeExam(x) {
     sharedAt: Number(src.sharedAt) || null,
     createdAt: Number(src.createdAt) || Date.now(),
     updatedAt: Number(src.updatedAt) || Date.now(),
+    ...(normGen(src.gen) ? { gen: normGen(src.gen) } : {}),
+    ...(src.genAutoShare ? { genAutoShare: true } : {}),   // 새 시험지로 고급 발주: 문항이 들어온 뒤 처음 저장할 때 공유 코드(1/3 규칙)
   };
 }
 
@@ -1987,8 +2036,14 @@ function TrashModal({ onClose, onRestored, flash }) {
     </Modal>
   );
 }
-function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onExportAll, onBack, toast, user, flash, onReload }) {
+function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onExportAll, onBack, toast, user, flash, onReload, genOf, onGenCancel, onGenRetry, onGenDismiss }) {
   const [confirmId, setConfirmId] = useState(null);
+  const [cancelId, setCancelId] = useState(null);   // '발주 취소' 확인
+  const gens = useMemo(() => Object.fromEntries(exams.map((e) => [e.id, genOf ? genOf(e) : null])), [exams, genOf]);
+  const anyBusy = Object.values(gens).some((g) => g && g.st === "busy");
+  const [, setTick] = useState(0);   // 생성 중 '지난 시간'을 30초마다 다시 그림
+  useEffect(() => { if (!anyBusy) return; const id = setInterval(() => setTick((t) => t + 1), 30000); return () => clearInterval(id); }, [anyBusy]);
+  const since = (t) => { const m = Math.max(0, Math.floor((Date.now() - t) / 60000)); return m < 1 ? "방금 시작" : m < 60 ? `${m}분째` : `${Math.floor(m / 60)}시간 ${m % 60}분째`; };
   const [trashOpen, setTrashOpen] = useState(false);
   const [assign, setAssign] = useState(null);
   const canAssign = remote().kind === "server" && user && user.role !== "student";
@@ -2016,6 +2071,8 @@ function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onE
           {exams.map((e) => {
             const stale = staleMap[e.id];
             const confirming = confirmId === e.id;
+            const g = gens[e.id], busy = g && g.st === "busy", lockAll = busy && !e.code;   // 공유 중인 시험지에 더 발주했으면 편집만 막음
+            const job = g && g.job;
             return (
               <div key={e.id} className="em-exam-item">
                 <button className="em-btn em-exam-main" onClick={() => onOpen(e.id)} style={{ background: "none", border: "none", padding: 0, textAlign: "left", cursor: "pointer", fontFamily: FONT, minWidth: 0 }}>
@@ -2026,12 +2083,22 @@ function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onE
                       <div className="em-exam-meta" style={{ fontSize: 13, color: C.sub, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginTop: 3 }}>
                         <span>{e.subject ? `${e.subject} · ` : ""}문제 {e.questions.length}개 · {fmtDate(e.updatedAt)} 수정{e.level && e.level !== "기본" ? ` · ${e.level}` : ""}</span>
                         {e.code && <Badge tone={stale ? "warn" : "good"}>{stale ? `코드 ${e.code} · 다시 공유 필요` : `코드 ${e.code}`}</Badge>}
+                        {busy && <Badge tone="warn"><span className="em-gen-dot" aria-hidden="true" />생성 중 · {since(job.createdAt)}</Badge>}
+                        {g && g.st === "fail" && <Badge tone="bad">생성 실패</Badge>}
+                        {g && g.st === "new" && <Badge tone="good">새로 만들어짐{e.gen && e.gen.n ? ` · ${e.gen.n}문항` : ""}</Badge>}
                       </div>
+                      {g && g.st === "fail" && job && job.error && <div style={{ fontSize: 12.5, color: C.bad, marginTop: 3, lineHeight: 1.45 }}>{job.error}</div>}
                     </div>
                   </div>
                 </button>
                 <div className="em-exam-act" style={{ display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap" }}>
-                  {confirming ? (
+                  {cancelId === e.id && busy ? (
+                    <>
+                      <span style={{ fontSize: 13.5, color: C.bad, marginRight: 4 }}>발주를 취소할까요?{job.status === "running" ? " 이미 만드는 중이라 오늘 횟수는 돌아오지 않아요." : ""}</span>
+                      <TextBtn tone="bad" onClick={() => { setCancelId(null); onGenCancel(job); }}>발주 취소</TextBtn>
+                      <TextBtn tone="sub" onClick={() => setCancelId(null)}>그대로 두기</TextBtn>
+                    </>
+                  ) : confirming ? (
                     <>
                       <span style={{ fontSize: 13.5, color: C.bad, marginRight: 4 }}>정말 삭제할까요?{e.code ? " 공유 코드도 사라집니다." : ""}</span>
                       <TextBtn tone="bad" onClick={() => { setConfirmId(null); onDelete(e.id); }}>삭제</TextBtn>
@@ -2039,8 +2106,11 @@ function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onE
                     </>
                   ) : (
                     <>
-                      <TextBtn onClick={() => onOpen(e.id)}>편집</TextBtn>
-                      <TextBtn onClick={() => onDuplicate(e.id)}>복제</TextBtn>
+                      {busy && <TextBtn tone="bad" onClick={() => setCancelId(e.id)}>발주 취소</TextBtn>}
+                      {g && g.st === "fail" && <TextBtn onClick={() => onGenRetry(job)}>다시 발주</TextBtn>}
+                      {g && g.st === "fail" && <TextBtn tone="sub" onClick={() => onGenDismiss(job)}>실패 표시 닫기</TextBtn>}
+                      {!busy && <TextBtn onClick={() => onOpen(e.id)}>편집</TextBtn>}
+                      {!lockAll && <TextBtn onClick={() => onDuplicate(e.id)}>복제</TextBtn>}
                       {canAssign && e.code && <TextBtn onClick={() => setAssign(e)}>배정</TextBtn>}
                       <TextBtn tone="sub" onClick={() => setConfirmId(e.id)}>삭제</TextBtn>
                     </>
@@ -2239,7 +2309,7 @@ function ImportModal({ onImport, onClose }) {
       return;
     }
     const list = Array.isArray(data) ? data : Array.isArray(data?.exams) ? data.exams : [data];
-    const exams = list.filter((x) => x && typeof x === "object").map((x) => normalizeExam({ ...x, id: undefined }));
+    const exams = list.filter((x) => x && typeof x === "object").map((x) => normalizeExam({ ...x, id: undefined, gen: undefined, genAutoShare: undefined }));
     if (!exams.length) {
       setErr("가져올 시험지를 찾지 못했습니다.");
       return;
@@ -2558,7 +2628,7 @@ function openHtmlWindow(html, flash, print) {
 }
 
 /* ── AI 문제 생성 모달 ───────────────────────── */
-function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject, onQueue, manual }) {
+function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject, onQueue, manual, initWeak, onPrepare }) {
   const me = (authGet() || {}).user;
   const lim = genLimitsOf(me);   // 기본 사진 10장·문제 50개, 확장 생성 권한이면 30장·100개
   const server = remote().kind === "server";
@@ -2641,21 +2711,39 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
   const kindPlan = (n) => kinds.map((k, i) => ({ kind: k, count: Math.floor(n / kinds.length) + (i < n % kinds.length ? 1 : 0) })).filter((x) => x.count > 0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [result, setResult] = useState(null);
   const [aiLeft, setAiLeft] = useState(null);   // 오늘 남은 AI 횟수 { gen, job, photo } (관리자는 값이 null → 표시 안 함)
   useEffect(() => { if (remote().kind !== "server") return; remote().aiUsage().then((u) => { if (u && u.ok) setAiLeft(Object.fromEntries(u.items.map((x) => [x.f, x.left]))); }).catch(() => {}); }, []);
-  const [sel, setSel] = useState({});
+  /* 내 분석 리포트 반영(2026-12-05): 내 기록의 약점(weakPoints — 분석 리포트 '추천 학습'과 같은 계산) 중 과목·범위와 겹치는 것을 보여 주고, 켠 것만 출제에 넘긴다 */
+  const [weakOn, setWeakOn] = useState(!!initWeak && server);
+  const [weakSrc, setWeakSrc] = useState(null);   // studentResults 응답(한 번만 받음) | "err"
+  const [weakOff, setWeakOff] = useState({});
+  useEffect(() => {
+    if (!weakOn || weakSrc || !server || !me) return;
+    let alive = true;
+    remote().studentResults(me.id).then((r) => { if (alive) setWeakSrc(r && r.ok ? r : "err"); }).catch(() => { if (alive) setWeakSrc("err"); });
+    return () => { alive = false; };
+  }, [weakOn]);
 
   const sugIdx = pickTextbook(tbs, subject || scope, sc.grade);
   const tbIdx = tbSel === "auto" ? sugIdx : tbSel === "none" ? -1 : Number(tbSel);
   const textbook = tbIdx >= 0 && tbs[tbIdx] ? tbLabel(tbs[tbIdx]) : "";
+  const weakList = useMemo(() => (weakOn && weakSrc && weakSrc !== "err" ? weakPoints(weakSrc, { subject: subject || "", scope: scope.trim() }) : []), [weakOn, weakSrc, subject, scope]);
+  const weakPick = weakOn ? weakList.filter((x) => !weakOff[x.k]).map((x) => x.k) : [];
   const run = async () => {
     if (busy || reading || (!scopeOrFiles() && !(mode === "pro" && photos.length))) return;
     setBusy(true);
     setErr("");
     if (mode === "pro") {
       const type = photos.length ? "photo" : "gen";
-      const rq = await remote().jobCreate({ scope: scopeOrFiles(), material: material.trim(), count, difficulty, kind, kinds, subject: subject || "", textbook, explainLen }, type, photos.length);
+      /* 발주한 시험지에 문항이 들어가도록 먼저 저장(제목이 비면 범위로 임시 제목) → 서버 발주에 시험지 id */
+      let examId = "";
+      if (onPrepare) {
+        setProg("시험지 저장하는 중…");
+        examId = await onPrepare(scopeOrFiles(), photos.length > 0);
+        if (!examId) { setBusy(false); setProg(""); setErr("시험지를 먼저 저장하지 못했어요. 잠시 후 다시 해 주세요."); return; }
+        setProg("");
+      }
+      const rq = await remote().jobCreate({ scope: scopeOrFiles(), material: material.trim(), count, difficulty, kind, kinds, subject: subject || "", textbook, explainLen, ...(examId ? { examId } : {}), ...(weakPick.length ? { weak: weakPick } : {}) }, type, photos.length);
       if (!rq.ok) { setBusy(false); setErr(errMsg(rq)); return; }
       if (rq.left != null) setAiLeft((x) => ({ ...(x || {}), job: rq.left }));
       /* 사진 업로드가 중간에 실패하면 만들어 둔 작업을 취소해 uploading 상태로 남지 않게 한다(3개 한도 소진 방지) */
@@ -2689,9 +2777,10 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
       setErr("만들어진 문제가 없습니다. 범위를 조금 더 구체적으로 적어 보세요.");
       return;
     }
-    setErr(r.failed ? `일부 유형은 만들지 못했어요(${r.failed}). 아래 '부족한 문항 다시 만들기'로 다시 시도할 수 있어요.` : "");
-    setResult({ title: r.title, questions: r.questions, remaining: r.remaining, quality: r.quality, want: count, plan: r.plan });
-    setSel(Object.fromEntries(r.questions.map((q) => [q.id, true])));
+    /* 고르는 창 없이 전부 바로 넣는다(2026-12-05). 정답 검사에서 빠진 수 = 만든 유형에서 모자란 수(아예 못 만든 유형은 따로 알림) */
+    const failedKinds = (r.failed || "").split(", ").filter(Boolean);
+    const dropped = (r.plan || []).filter((p) => !failedKinds.includes(KIND_KO[p.kind] || p.kind)).reduce((n, p) => n + Math.max(0, p.count - p.got), 0);
+    onAdd(r.questions, r.title, { dropped, failed: r.failed || "" });
   };
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
@@ -2706,7 +2795,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
       const p = plan[i];
       if (!alive.current || (lastErr && STOP_ERR.includes(lastErr.error))) { bad.push(KIND_KO[p.kind] || p.kind); done.push({ ...p, got: 0 }); continue; }
       if (plan.length > 1) setProg(`${KIND_KO[p.kind] || p.kind} ${p.count}문항 만드는 중… (${i + 1}/${plan.length})`);
-      const r = await remote().generate({ scope: scopeOrFiles(), material: material.trim(), count: p.count, difficulty, kind: p.kind, textbook, explainLen, subject: subject || "", ...(ticket ? { ticket } : plan.length > 1 ? { planTotal } : {}) });
+      const r = await remote().generate({ scope: scopeOrFiles(), material: material.trim(), count: p.count, difficulty, kind: p.kind, textbook, explainLen, subject: subject || "", ...(weakPick.length ? { weak: weakPick } : {}), ...(ticket ? { ticket } : plan.length > 1 ? { planTotal } : {}) });
       if (r.ticket) ticket = r.ticket;   // 실패해도 서버가 센 경우 ticket 을 줌 → 다음 유형은 다시 세지 않음
       if (!r.ok) { lastErr = r; bad.push(KIND_KO[p.kind] || p.kind); done.push({ ...p, got: 0 }); continue; }
       const qs = (r.questions || []).map((q) => normalizeQuestion(q, 0)).filter((q) => q.text && (q.type === "essay" ? true : q.type === "short" ? !!q.answerText : q.options && q.answers.length));
@@ -2719,39 +2808,19 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
     if (!all.length && lastErr) return lastErr;
     return { ok: true, questions: all, title, remaining, quality, plan: done, failed: bad.join(", ") };
   };
-  /* 검증에서 빠져 모자란 문항만 다시 만들어 뒤에 붙인다 */
-  const more = async () => {
-    const need = result.want - result.questions.length;
-    if (need <= 0) return;
-    setBusy(true); setErr("");
-    /* 유형별로 모자란 만큼만 다시(옛 결과에 plan 이 없으면 첫 유형으로) */
-    const short = (result.plan || [{ kind, count: result.want, got: result.questions.length }]).map((p) => ({ kind: p.kind, count: Math.max(0, p.count - p.got) })).filter((p) => p.count > 0);
-    const r = await genByPlan(short.length ? short : [{ kind, count: need }]);
-    setBusy(false); setProg("");
-    if (r.remaining != null) setAiLeft((x) => ({ ...(x || {}), gen: r.remaining }));
-    if (!r.ok) return setErr(errMsg(r));
-    setErr(r.failed ? `일부 유형은 만들지 못했어요(${r.failed}).` : "");
-    const qs = r.questions;
-    setResult((x) => ({ ...x, questions: [...x.questions, ...qs], quality: r.quality || x.quality,
-      plan: (x.plan || []).map((p) => { const g = (r.plan || []).find((y) => y.kind === p.kind); return g ? { ...p, got: p.got + g.got } : p; }) }));
-    setSel((x) => ({ ...x, ...Object.fromEntries(qs.map((q) => [q.id, true])) }));
-  };
-  const GEN_WHY = { verify: "다른 풀이와 정답 불일치", self_mismatch: "정답 표시 불일치", calc: "계산 불일치", format: "형식 오류", no_material: "자료·지문 없이 자료 언급", hanja: "한자", artifact: "정답 끼워 맞춤" };
-  const chosen = result ? result.questions.filter((q) => sel[q.id]) : [];
   const label = (t) => <div style={{ fontSize: 13.5, color: C.sub, margin: "14px 0 6px" }}>{t}</div>;
   const photoUrls = useObjectUrls(photos);
 
   return (
     <Modal title="AI로 문제 만들기" onClose={onClose} wide closeOnBackdrop={!busy}>
-      {!result ? (
-        <>
+      <>
           {label("방식")}
           <Seg value={mode} onChange={setMode} items={[["fast", "기본 (바로 만들기)"], ["pro", "고급 (Claude · 10분 안에)"]]} />
           <p style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.6, margin: "8px 0 12px" }}>
             {mode === "pro"
-              ? "서버의 Claude가 문제를 만들고, 다른 AI가 정답을 한 번 더 풀어 검증한 문항만 남깁니다. 완료되면 알림이 뜨고 새 시험지가 '내 시험지'에 추가됩니다(보통 10분 안). 범위·자료·파일에 이름, 학교, 연락처 같은 개인정보는 넣지 마세요(파일 이름과 내용도 AI에 전달돼요)."
+              ? "서버의 Claude가 문제를 만들고, 다른 AI가 정답을 한 번 더 풀어 검증한 문항만 남깁니다. 요청하면 시험지 목록으로 나가고 이 시험지에 '생성 중'이 표시됩니다(그동안 편집은 잠시 막혀요). 끝나면 알림이 오고, 만든 문제가 모두 이 시험지에 바로 들어갑니다(보통 10분 안). 범위·자료·파일에 이름, 학교, 연락처 같은 개인정보는 넣지 마세요(파일 이름과 내용도 AI에 전달돼요)."
               : genAvail
-                ? "AI(Claude Haiku, 안 되면 Gemini)가 바로 만들어 줍니다. 만든 문제는 고른 것만 이 시험지에 들어가고, 편집 화면에서 자유롭게 고칠 수 있습니다. 범위·자료·파일에 이름, 학교, 연락처 같은 개인정보는 넣지 마세요(파일 이름과 내용도 AI에 전달돼요)."
+                ? "AI(Claude Haiku, 안 되면 Gemini)가 바로 만들어 줍니다. 만든 문제는 모두 이 시험지에 바로 들어가고('새로 만든 문항' 표시, 실행 취소 한 번으로 통째로 뺄 수 있음), 편집 화면에서 자유롭게 고칠 수 있습니다. 범위·자료·파일에 이름, 학교, 연락처 같은 개인정보는 넣지 마세요(파일 이름과 내용도 AI에 전달돼요)."
                 : "기본 방식은 지금 쓸 수 없습니다(서버에 Gemini 설정 없음). 고급 방식을 골라 주세요."}
           </p>
           <Field multiline rows={2} value={scope} onChange={setScope} placeholder={mode === "pro" ? "범위 또는 시험지 제목 (파일·사진을 올리면 비워도 됩니다)" : "범위 (예: 중2 과학 광합성 단원 — 파일을 올리면 비워도 됩니다)"} maxLength={500} autoFocus />
@@ -2791,6 +2860,35 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
           <Seg value={difficulty} onChange={setDifficulty} items={[["기초", "기초"], ["기본", "기본"], ["발전", "발전"], ["심화", "심화"]]} />
           {label(`유형 (여러 개 고르면 문제 수를 고르게 나눔${kinds.length > 1 ? ": " + kindPlan(count).map((p) => `${KIND_KO[p.kind]} ${p.count}`).join(" · ") : ""})`)}
           <Seg value={kinds} onChange={toggleKind} items={[["single", "객관식 (정답 1개)"], ["multi", "객관식 (복수 정답)"], ["tf", "참·거짓"], ["real", "실전형 (5지선다·ㄱㄴㄷ 조합)"], ["short", "주관식"], ["essay", "서술형"]]} />
+          {server && me && (
+            <>
+              <CheckRow on={weakOn} onToggle={() => setWeakOn((v) => !v)} style={{ marginTop: 14 }}>
+                <Check on={weakOn} size={20} />
+                <span style={{ fontSize: 14.5, lineHeight: 1.5 }}><b>내 분석 리포트 반영</b> <span style={{ color: C.sub, fontSize: 13 }}>— 내가 자주 틀린 개념을 겨냥한 문제를 절반쯤 섞어요</span></span>
+              </CheckRow>
+              {weakOn && (
+                <div style={{ fontSize: 13.5, lineHeight: 1.55, margin: "8px 0 0", padding: "8px 12px", background: C.lineSoft, borderRadius: 10 }}>
+                  {!weakSrc ? "내 기록을 불러오는 중…" : weakSrc === "err" ? "내 기록을 불러오지 못했어요. 평소대로 만듭니다." : !weakList.length ? "이 범위엔 아직 기록이 없어요. 평소대로 만듭니다." : (
+                    <>
+                      <div style={{ color: C.sub, marginBottom: 6 }}>{subject ? `${subject} ` : ""}기록에서 찾은 약점 — 빼고 싶은 것은 눌러서 끄세요. 켠 약점을 겨냥한 문제가 절반쯤, 나머지는 범위 전체에서 나옵니다.</div>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {weakList.map((x) => {
+                          const on = !weakOff[x.k];
+                          return (
+                            <button key={x.k} type="button" className="em-btn" aria-pressed={on} onClick={() => setWeakOff((o) => ({ ...o, [x.k]: on }))}
+                              style={{ fontFamily: FONT, fontSize: 13.5, minHeight: 36, padding: "4px 10px", borderRadius: 999, cursor: "pointer", border: `1px solid ${on ? C.accent : C.line}`, background: on ? C.card : "transparent", color: on ? C.ink : C.sub, textDecoration: on ? "none" : "line-through", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {x.k} <span style={{ color: C.sub, fontSize: 12 }}>{x.why}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {!weakPick.length && <div style={{ color: C.warn, marginTop: 6 }}>모두 껐어요. 평소대로 만듭니다.</div>}
+                    </>
+                  )}
+                </div>
+              )}
+            </>
+          )}
           {label("해설 길이")}
           <Seg value={explainLen} onChange={setExplainLen} items={[["short", "짧게 (한 문장)"], ["normal", "보통 (2~3문장)"], ["long", "자세히 (오답 이유까지)"]]} />
           {server && (
@@ -2819,53 +2917,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
             <Btn onClick={run} disabled={busy || !!reading || (!scopeOrFiles() && !(mode === "pro" && photos.length)) || (mode === "fast" && !genAvail) || (mode === "pro" && !server)}>{busy ? (mode === "pro" ? prog || "요청하는 중…" : prog || (kinds.length > 1 ? "문제를 만드는 중…" : "문제를 만드는 중… (최대 1분)")) : reading ? "파일 읽는 중…" : mode === "pro" ? (photos.length ? `사진·쪽 ${photos.length}장으로 Claude에게 요청하기` : "Claude에게 요청하기") : "문제 만들기"}</Btn>
             <Btn kind={manual ? "soft" : "ghost"} onClick={onClose}>{manual ? "직접 문제 만들기" : "닫기"}</Btn>
           </div>
-        </>
-      ) : (
-        <>
-          <p style={{ fontSize: 14, color: C.sub, lineHeight: 1.6, margin: "0 0 10px" }}>
-            문제 {result.questions.length}개를 만들었습니다. 추가할 문제를 고르세요. 정답은 초록색으로 표시됩니다.
-          </p>
-          {err && <p role="alert" style={{ color: C.bad, fontSize: 14, margin: "0 0 10px", lineHeight: 1.5 }}>{err}</p>}
-          {!result.quality && result.questions.length < result.want && <div style={{ margin: "-4px 0 10px" }}><Btn kind="soft" onClick={more} disabled={busy}>{busy ? prog || "만드는 중…" : `부족한 ${result.want - result.questions.length}문항 다시 만들기`}</Btn></div>}
-          {result.quality && (
-            <div style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.6, margin: "-4px 0 10px", padding: "8px 12px", background: C.lineSoft, borderRadius: 10 }}>
-              {result.quality.verified === false ? "정답 자동 검증을 하지 못했습니다. 추가하기 전에 정답을 꼭 확인하세요." : `정답 자동 검증 통과 ${result.questions.length}/${result.want}`}
-              {result.quality.verified !== false && result.quality.verifyLevel === "weak" && <b style={{ color: C.warn }}> · 약한 검증(상위 검증 모델 한도 초과) — 정답을 꼭 확인하세요</b>}
-              {Object.keys(result.quality.dropped || {}).length > 0 && ` · 걸러낸 문항: ${Object.entries(result.quality.dropped).map(([k, n]) => `${GEN_WHY[k] || k} ${n}`).join(", ")}`}
-              {result.questions.length < result.want && <div style={{ marginTop: 6 }}><Btn kind="soft" onClick={more} disabled={busy}>{busy ? prog || "만드는 중…" : `부족한 ${result.want - result.questions.length}문항 다시 만들기`}</Btn></div>}
-            </div>
-          )}
-          <div style={{ display: "grid", gap: 8 }}>
-            {result.questions.map((q, i) => {
-              const on = !!sel[q.id];
-              return (
-                <CheckRow key={q.id} on={on} onToggle={() => setSel((x) => ({ ...x, [q.id]: !x[q.id] }))} style={{ alignItems: "flex-start" }}>
-                  <Check on={on} size={20} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6, whiteSpace: "pre-wrap", lineHeight: 1.5 }}>{qNums(result.questions)[i]}. {branchText(q.text, qNums(result.questions)[i])}</div>
-                    <Figure svg={q.svg} style={{ maxWidth: 300 }} />
-                    {(q.options || []).map((o, oi) => {
-                      const ans = q.answers.includes(oi);
-                      return (
-                        <div key={oi} style={{ fontSize: 14, color: ans ? C.good : C.inkMid, fontWeight: ans ? 700 : 400, lineHeight: 1.5 }}>
-                          {mark(oi)} {o}
-                        </div>
-                      );
-                    })}
-                    {q.type && q.type !== "mc" && <div style={{ fontSize: 14, color: C.good, fontWeight: 700, lineHeight: 1.5 }}>{QTYPE_KO[q.type]} · {q.type === "short" ? `정답: ${q.answerText}` : q.answerText ? `모범 답안: ${q.answerText}` : "모범 답안 없음"}</div>}
-                    {q.explain && <div style={{ fontSize: 13, color: C.sub, marginTop: 4, lineHeight: 1.5 }}>해설 · {q.explain}</div>}
-                  </div>
-                </CheckRow>
-              );
-            })}
-          </div>
-          <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
-            <Btn onClick={() => onAdd(chosen, result.title)} disabled={!chosen.length}>선택한 문제 {chosen.length}개 추가</Btn>
-            <Btn kind="soft" onClick={() => { setErr(""); setResult(null); }}>다시 만들기</Btn>
-            <Btn kind="ghost" onClick={onClose}>닫기</Btn>
-          </div>
-        </>
-      )}
+      </>
     </Modal>
   );
 }
@@ -3021,7 +3073,7 @@ function PaperAiModal({ q, onClose, onApply }) {
     </Modal>
   );
 }
-function PaperEditor({ draft, setDraft, flash, aiOk, hist }) {
+function PaperEditor({ draft, setDraft, flash, aiOk, hist, freshIds }) {
   const [sel, setSel] = useState(null);         // 고른 문항 id
   const [edit, setEdit] = useState(null);       // 고치는 칸: "title" | "desc" | "<id>:text" | "<id>:passage" | "<id>:o2"
   const [figOn, setFigOn] = useState(false);    // 고른 문항의 그림을 눌렀는지(휴지통 표시)
@@ -3151,6 +3203,8 @@ function PaperEditor({ draft, setDraft, flash, aiOk, hist }) {
                   <span className="pq-n">{nums[i]}.</span>
                   <span className="pq-t"><PaperText value={ed("text") ? q.text : sp.lead} editing={ed("text")} onStart={start("text")} onChange={(v) => patchQ(q.id, { text: v })} onDone={done} placeholder={sp.rest.length ? "" : "문제를 입력하세요"} />{!ed("text") && (type === "short" ? <span className="pq-sub"> (주관식)</span> : type === "essay" ? <span className="pq-sub"> (서술형)</span> : q.answers.length > 1 ? <span className="pq-sub"> (정답 {q.answers.length}개)</span> : null)}</span>
                   {q.src && <span className="pq-src">원본 {q.src}</span>}
+                  {q.weak && <span className="pq-src pq-weak" title="분석 리포트의 약점을 겨냥한 문항">약점 · {q.weak}</span>}
+                  {freshIds && freshIds.has(q.id) && <span className="pq-src pq-new">새로 만든 문항</span>}
                 </div>
                 {q.svg ? (
                   <div className={"pq-fig" + (on && figOn ? " on" : "")} onClick={on ? (e) => { e.stopPropagation(); setFigOn(true); setEdit(null); setMenu(false); } : undefined}>
@@ -3180,7 +3234,10 @@ function PaperEditor({ draft, setDraft, flash, aiOk, hist }) {
   );
 }
 
-function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, onExport, flash, toast, genInit, genAuto, genFiles, onGenInitUsed, onPrint }) {
+function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, onExport, flash, toast, genInit, genAuto, genFiles, onGenInitUsed, onPrint, genFresh, genWeak, onGenPrepare, onGenQueued }) {
+  /* 방금 AI 가 넣은 문항 묶음(2026-12-05): 기본 생성은 이 화면에서, 고급 발주는 서버가 넣은 것(genFresh = exam.gen). 표시 + 실행 취소 한 번으로 통째로 빼기 */
+  const [fresh, setFresh] = useState(() => (genFresh && genFresh.ids && genFresh.ids.length ? { ids: new Set(genFresh.ids), n: genFresh.n || genFresh.ids.length, dropped: genFresh.dropped || 0, server: true } : null));
+  const [weakInit] = useState(!!genWeak);
   const [genFilesInit] = useState(genFiles || null);   // 스캐너에서 보낸 것(부모가 곧 지우므로 처음 값을 잡아 둠)
   const [shareCode, setShareCode] = useState(null);
   const [showProblems, setShowProblems] = useState(false);
@@ -3288,12 +3345,20 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
     setQ(qi, { options: q.options.filter((_, k) => k !== oi), answers: q.answers.filter((a) => a !== oi).map((a) => (a > oi ? a - 1 : a)) });
   };
   /* AI 생성 결과 병합 */
-  const addGenerated = (qs, title) => {
-    const fresh = qs.map((q) => ({ id: uid(), text: q.text, explain: q.explain || "", options: q.type && q.type !== "mc" ? null : q.options, answers: q.answers, type: q.type || "mc", answerText: q.answerText || "", tags: q.tags || [], svg: q.svg || "", passage: q.passage || "" }));   // 그림·지문도 함께(빠지면 도형 문항이 그림 없이 들어감)
-    const existing = draft.questions.filter((q) => q.text.trim() || q.answers.length);
-    upd({ questions: [...existing, ...fresh], title: draft.title.trim() ? draft.title : title || "" });
+  /* AI 생성 결과(기본 방식): 고르는 창 없이 전부 바로 넣고 '새로 만든 문항' 표시 + 실행 취소(2026-12-05) */
+  const addGenerated = (qs, title, info) => {
+    const add = qs.map((q) => ({ id: uid(), text: q.text, explain: q.explain || "", options: q.type && q.type !== "mc" ? null : q.options, answers: q.answers, type: q.type || "mc", answerText: q.answerText || "", tags: q.tags || [], svg: q.svg || "", passage: q.passage || "", ...(q.weak ? { weak: String(q.weak).slice(0, 40) } : {}) }));   // 그림·지문도 함께(빠지면 도형 문항이 그림 없이 들어감)
+    const existing = draft.questions.filter((q) => q.text.trim() || q.answers.length || (q.answerText || "").trim());
+    upd({ questions: [...existing, ...add], title: draft.title.trim() ? draft.title : title || "" });
     setGenOpen(false);
-    flash(`문제 ${fresh.length}개를 추가했습니다.`);
+    setFresh({ ids: new Set(add.map((q) => q.id)), n: add.length, dropped: (info && info.dropped) || 0, failed: (info && info.failed) || "" });
+  };
+  const undoFresh = () => {
+    if (!fresh) return;
+    const left = draft.questions.filter((q) => !fresh.ids.has(q.id));
+    upd({ questions: left.length ? left : [{ id: uid(), text: "", explain: "", options: null, answers: [], type: "mc", answerText: "", tags: [], svg: "", passage: "" }], ...(draft.gen ? { gen: { ...draft.gen, undone: true } } : {}) });
+    setFresh(null);
+    flash(fresh.server ? "새로 만든 문항을 뺐어요. 저장하면 반영됩니다." : "새로 만든 문항을 뺐어요.");
   };
   /* 문항 삭제는 6초 동안 되돌릴 수 있다 */
   const [undoDel, setUndoDel] = useState(null);   // { q, qi }
@@ -3352,6 +3417,15 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
           <button type="button" className="em-btn" onClick={undoDelete} style={{ background: "none", border: 0, color: "inherit", fontWeight: 800, textDecoration: "underline", cursor: "pointer", minHeight: 44, padding: "0 6px", font: "inherit" }}>되돌리기</button>
         </div>
       )}
+      {fresh && (
+        <div role="status" className="em-fresh" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "10px 12px", marginBottom: 12, borderRadius: 12, background: C.lineSoft, border: `1px solid ${C.line}`, fontSize: 14, lineHeight: 1.5 }}>
+          <span style={{ flex: "1 1 220px", minWidth: 0 }}>
+            <b>새로 만든 문항 {fresh.n}개</b>를 넣었어요{fresh.dropped ? ` · 정답 검사에서 ${fresh.dropped}개 빠짐` : ""}{fresh.failed ? ` · 만들지 못한 유형: ${fresh.failed}` : ""}. 문항마다 '새로 만든 문항' 표시가 붙어 있어요.
+          </span>
+          <TextBtn onClick={undoFresh}>실행 취소</TextBtn>
+          <TextBtn tone="sub" onClick={() => setFresh(null)}>닫기</TextBtn>
+        </div>
+      )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
         <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
           {draft.code ? (
@@ -3373,7 +3447,7 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
         <Seg value={view} onChange={setView} items={[["paper", "문제지"], ["form", "자세히 편집"]]} />
         {view === "paper" && <span style={{ fontSize: 12.5, color: C.sub }}>과목·난이도·응시 조건·태그·문항 유형 바꾸기는 '자세히 편집'에서</span>}
       </div>
-      {view === "paper" ? <PaperEditor draft={draft} setDraft={setDraft} flash={flash} aiOk={genAvail} hist={{ undo, redo, canUndo: hist.current.past.length > 0, canRedo: hist.current.future.length > 0 }} /> : <>
+      {view === "paper" ? <PaperEditor draft={draft} setDraft={setDraft} flash={flash} aiOk={genAvail} freshIds={fresh ? fresh.ids : null} hist={{ undo, redo, canUndo: hist.current.past.length > 0, canRedo: hist.current.future.length > 0 }} /> : <>
       <Field value={draft.title} onChange={(v) => upd({ title: v })} placeholder="시험지 제목" maxLength={80} style={{ fontSize: 21, fontWeight: 700, padding: "14px 15px", marginBottom: 10 }} />
       <Field value={draft.desc} onChange={(v) => upd({ desc: v })} placeholder="안내문 (선택) — 응시자에게 첫 화면에서 보여줍니다" maxLength={300} multiline rows={2} style={{ marginBottom: 10, fontSize: 15 }} />
       <Field value={draft.subject || ""} onChange={(v) => upd({ subject: v })} placeholder="과목 (선택) 예: 통합과학 — 결과 화면에서 과목별 정답률에 쓰입니다" maxLength={20} style={{ marginBottom: 10, fontSize: 15 }} ariaLabel="과목" />
@@ -3396,7 +3470,7 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
           <div key={q.id} {...formDrag.item(q.id)} style={{ borderRadius: 18 }}>
           <Card style={{ padding: 16 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 6 }}>{draft.questions.length > 1 && <button type="button" className="em-grip" {...formDrag.grip(q.id, `${formNums[qi]}번 문항 끌어서 옮기기`)}><PpIco n="grip" /></button>}<span style={{ fontSize: 14.5, fontWeight: 700, color: C.accent }}>{formNums[qi]}번</span><SrcPill src={q.src} /></span>
+              <span style={{ display: "flex", alignItems: "center", gap: 6 }}>{draft.questions.length > 1 && <button type="button" className="em-grip" {...formDrag.grip(q.id, `${formNums[qi]}번 문항 끌어서 옮기기`)}><PpIco n="grip" /></button>}<span style={{ fontSize: 14.5, fontWeight: 700, color: C.accent }}>{formNums[qi]}번</span><SrcPill src={q.src} />{q.weak && <Badge>약점 · {q.weak}</Badge>}{fresh && fresh.ids.has(q.id) && <Badge tone="good">새로 만든 문항</Badge>}</span>
               <div style={{ display: "flex", gap: 0 }}>
                 <TextBtn tone="sub" ariaLabel="위로" onClick={() => moveQ(qi, -1)} disabled={qi === 0} style={{ fontSize: 15 }}>▲</TextBtn>
                 <TextBtn tone="sub" ariaLabel="아래로" onClick={() => moveQ(qi, 1)} disabled={qi === draft.questions.length - 1} style={{ fontSize: 15 }}>▼</TextBtn>
@@ -3527,7 +3601,7 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
         <button className="em-btn" aria-label="맨 위로" title="맨 위로" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14.5 L12 9.5 L17 14.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
         <button className="em-btn" aria-label="맨 아래로" title="맨 아래로" onClick={() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" })}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9.5 L12 14.5 L17 9.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
       </div>
-      {genOpen && <GenerateModal onClose={() => setGenOpen(false)} onAdd={addGenerated} initScope={genInit || ""} initFiles={genFilesInit} genAvail={genAvail} subject={draft.subject} manual={manualMode} onQueue={() => { setGenOpen(false); flash("Claude에게 요청했습니다. 완료되면 알림이 뜨고 내 시험지에 새 시험지로 추가됩니다."); }} />}
+      {genOpen && <GenerateModal onClose={() => setGenOpen(false)} onAdd={addGenerated} initScope={genInit || ""} initFiles={genFilesInit} genAvail={genAvail} subject={draft.subject} manual={manualMode} initWeak={weakInit} onPrepare={onGenPrepare} onQueue={(job) => { setGenOpen(false); if (onGenQueued) onGenQueued(job); else flash("Claude에게 요청했습니다. 완료되면 알림이 뜹니다."); }} />}
     </Shell>
   );
 }
@@ -5386,8 +5460,7 @@ function MyResultsScreen({ user, onBack, toast, flash, onPractice, onMakeNote, o
       {detail && (sf.items.length > 0 || sf.notes.length > 0) && (() => {
         const agg = aggregateResults(sf.items, detail.quizzes, sf.notes);
         /* 리포트(Claude)의 취약 개념은 전체 기준이라 과목을 골랐을 때는 그 과목 기록의 태그만 쓴다 */
-        const repWeak = sf.subj === "all" && detail.report && detail.report.summary && Array.isArray(detail.report.summary.weak) ? detail.report.summary.weak : [];
-        const weak = [...new Set([...repWeak, ...agg.tags.filter((t) => t.pct < 60).map((t) => t.k), ...agg.noteTopics.filter((t) => t.n >= 2).map((t) => t.k)])].slice(0, 6);
+        const weak = weakPoints({ items: sf.items, quizzes: detail.quizzes, notes: sf.notes, report: sf.subj === "all" ? detail.report : null }).map((x) => x.k);   // 약점 목록은 weakPoints 한 곳에서(AI 문제 만들기의 '분석 리포트 반영'과 같은 값)
         const subj = sf.subj !== "all" && sf.subj !== "기타" ? sf.subj : agg.subs.length && agg.subs[0].k !== "(과목 없음)" ? agg.subs[0].k : "";
         return (
           <>
@@ -5449,7 +5522,12 @@ function ExamMaker() {
   const [user, setUser] = useState(null);
   const [needSetup, setNeedSetup] = useState(false);
   const [acctOpen, setAcctOpen] = useState(false);
-  const [genInit, setGenInit] = useState(null);   // 추천 학습 → 편집 화면을 열며 AI 생성 창에 넣을 범위
+  const [genInit, setGenInit] = useState(null);
+  const [genWeak, setGenWeak] = useState(false);     // 추천 학습 → AI 생성 창의 '내 분석 리포트 반영'을 켠 채로
+  const [genFresh, setGenFresh] = useState(null);    // 발주 문항이 막 들어간 시험지를 열 때: 편집 화면 '새로 만든 문항' 표시
+  /* 고급 발주 상태(2026-12-05): 서버 jobs 가 원본 → 시험지마다 '생성 중'·'생성 실패'·'새로 만들어짐'. 다른 기기·새로고침에서도 같음 */
+  const [jobs, setJobs] = useState([]);
+  const jobsRef = useRef([]);   // 추천 학습 → 편집 화면을 열며 AI 생성 창에 넣을 범위
   const [printSrc, setPrintSrc] = useState(null); // 인쇄·PDF 모달에 넘길 시험지
   const [genAuto, setGenAuto] = useState(false);
   const [genFiles, setGenFiles] = useState(null);   // 스캐너에서 보낸 사진·글자 → AI 생성 창 파일 칸에
@@ -5472,7 +5550,9 @@ function ExamMaker() {
         return true;
       }
     }
-    setExams(r.exams.map(normalizeExam));
+    const list = r.exams.map(normalizeExam);
+    examsRef.current = list;   // 바로 뒤 openExam 이 새 목록을 보게
+    setExams(list);
     return true;
   };
   const afterLogin = async (u) => {
@@ -5551,15 +5631,16 @@ function ExamMaker() {
   const persist = async (list) => {
     const prev = examsRef.current;
     setExams(list);
-    let ok = true;
+    let ok = true, stale = false;
     if (remote().kind !== "server") ok = await store.set("exams", JSON.stringify(list));
     if (remote().kind === "server" && user) {
       for (const e of list) {
         const p = prev.find((x) => x.id === e.id);
-        if (!p || p.updatedAt !== e.updatedAt || p.code !== e.code) { const r = await remote().examSave(e); if (!r.ok) { ok = false; flash(errMsg(r)); } }
+        if (!p || p.updatedAt !== e.updatedAt || p.code !== e.code) { const r = await remote().examSave(e); if (!r.ok) { ok = false; flash(errMsg(r)); if (r.error === "gen_stale") stale = true; } }
       }
       for (const p of prev) if (!list.some((x) => x.id === p.id)) { const r = await remote().examDelete(p.id); if (!r.ok) { ok = false; setExams((cur) => (cur.some((x) => x.id === p.id) ? cur : [...cur, p])); flash(`서버에서 '${p.title || "시험지"}'를 지우지 못해 목록에 되돌렸어요. 잠시 후 다시 시도해 주세요. (${errMsg(r)})`); } }
     } else if (!ok) flash("저장에 실패했어요. 잠시 후 다시 시도해 주세요.");
+    if (stale) await loadServerExams();   // 서버가 발주 문항을 넣은 시험지: 옛 사본으로 덮지 않고 새로 받는다
     return ok;
   };
 
@@ -5601,8 +5682,9 @@ function ExamMaker() {
   }, []);
 
   /* 편집 */
-  const openEditor = (exam, isNew, noAutoShare) => {
+  const openEditor = (exam, isNew, noAutoShare, fresh) => {
     exam = withOwnOptions(exam);
+    setGenFresh(fresh || null);   // 편집 화면 '새로 만든 문항' 표시는 발주 문항이 막 들어간 시험지를 열 때만
     /* 새 시험지는 처음 저장할 때 공유 코드를 바로 만든다(2026-12-05 사용자 지시). 편집 화면 체크로 끌 수 있음. 복제·가져오기는 해당 없음 */
     if (isNew && !noAutoShare && !exam.code && remote().kind === "server" && user && can(user, "share")) exam = { ...exam, autoShare: true };
     setDraft(exam);
@@ -5665,10 +5747,82 @@ function ExamMaker() {
   };
   const remakeSave = (ex) => { openEditor(ex, true, true);   // 오답 변형은 복제처럼 자동 공유 안 함(남의 시험지 문항을 옮긴 것)
     flash("편집 화면에서 저장하면 내 시험지에 들어갑니다. 공유·배정도 여기서 할 수 있습니다."); };
-  const practiceExam = (scope, subject) => { setGenInit(scope); openEditor(normalizeExam({ id: uid(), subject: subject || "", title: `약점 보완 · ${scope}`.slice(0, 80) }), true); };
+  const practiceExam = (scope, subject) => { setGenInit(scope); setGenWeak(true); openEditor(normalizeExam({ id: uid(), subject: subject || "", title: `약점 보완 · ${scope}`.slice(0, 80) }), true); };
+  const isActiveJob = (j) => ["queued", "running", "uploading"].includes(j.status);
+  const genDismissed = () => { try { return JSON.parse(localStorage.getItem("exam-maker:genDismiss") || "[]"); } catch (e) { return []; } };
+  /* 시험지 하나의 발주 상태: busy(생성 중) / fail(생성 실패, 닫기 전까지) / new(새로 만들어짐, 열어 보기 전까지) / null */
+  const genOf = (e, list) => {
+    const js = (list || jobs).filter((j) => j.params && j.params.examId === e.id).sort((a, b) => b.createdAt - a.createdAt);
+    const j = js[0];
+    if (j && isActiveJob(j)) return { st: "busy", job: j };
+    if (j && j.status === "error" && j.createdAt > ((e.gen && e.gen.at) || 0) && !genDismissed().includes(j.id)) return { st: "fail", job: j };
+    if (e.gen && !e.gen.seen && !e.gen.undone) return { st: "new", job: j || null };
+    return null;
+  };
+  const loadJobs = async () => {
+    if (remote().kind !== "server" || !authGet()) return;
+    const r = await remote().jobList(); if (!r || !r.ok) return;
+    const prevActive = jobsRef.current.filter(isActiveJob).map((j) => j.id);
+    const list = (r.jobs || []).filter((j) => j.type === "gen" || j.type === "photo");
+    jobsRef.current = list; setJobs(list);
+    if (prevActive.some((id) => { const n = list.find((j) => j.id === id); return !n || !isActiveJob(n); })) await loadServerExams();   // 끝났거나 취소됨 → 시험지 다시 받기
+  };
+  useEffect(() => { if (!user) { jobsRef.current = []; setJobs([]); return; } loadJobs(); }, [user && user.id]);
+  useEffect(() => { if (user && (screen === "list" || screen === "home")) loadJobs(); }, [screen]);
+  useEffect(() => {   // 생성 중인 발주가 있으면 30초마다 상태 확인(화면이 보일 때만)
+    if (!jobs.some(isActiveJob)) return;
+    const id = setInterval(() => { if (document.visibilityState === "visible") loadJobs(); }, 30000);
+    return () => clearInterval(id);
+  }, [jobs]);
+  const BUSY_MSG = "만드는 중이에요. 끝나면 알려 드려요.";
   const openExam = (id) => {
-    const e = exams.find((x) => x.id === id);
-    if (e) openEditor(JSON.parse(JSON.stringify(e)), false);
+    const e = examsRef.current.find((x) => x.id === id) || exams.find((x) => x.id === id);
+    if (!e) return;
+    const g = genOf(e, jobsRef.current);
+    if (g && g.st === "busy") return flash(e.code ? "만드는 중이라 편집만 잠시 막아 두었어요. 풀기·배정은 그대로 돼요. 끝나면 알려 드려요." : BUSY_MSG);
+    const copy = JSON.parse(JSON.stringify(e));
+    if (g && g.st === "new") {
+      /* 열어 보면 '새로 만들어짐' 표시를 끈다(서버에도 저장) — 편집 화면에는 방금 들어간 문항 표시와 실행 취소 */
+      const fresh = { ids: e.gen.ids || [], n: e.gen.n, dropped: e.gen.dropped };
+      const seen = { ...e, gen: { ...e.gen, seen: true }, updatedAt: Date.now() };
+      persist(upsert(examsRef.current, seen));
+      copy.gen = seen.gen; copy.updatedAt = seen.updatedAt;
+      if (e.genAutoShare && !e.code) return openEditor(copy, true, false, fresh);   // 새 시험지로 발주했던 것: 처음 공유 저장 규칙(1/3) 그대로
+      return openEditor(copy, false, false, fresh);
+    }
+    openEditor(copy, false);
+  };
+  const genCancel = async (job) => {
+    const r = await remote().jobCancel(job.id);
+    if (!r.ok) return flash(errMsg(r));
+    await loadJobs();
+    flash(r.refunded === false ? "발주를 취소했어요. 이미 만들기 시작해서 오늘 횟수는 돌아오지 않아요." : "발주를 취소했어요. 시험지는 발주 전 그대로예요.");
+  };
+  const genRetry = async (job) => {
+    const r = await remote().jobRetry(job.id);
+    if (!r.ok) return flash(errMsg(r));
+    await loadJobs();
+    flash("같은 설정으로 다시 발주했어요. 끝나면 알려 드려요.");
+  };
+  const genDismiss = (job) => {
+    try { localStorage.setItem("exam-maker:genDismiss", JSON.stringify([job.id, ...genDismissed()].slice(0, 50))); } catch (e) {}
+    setJobs((js) => [...js]);
+  };
+  /* AI 창의 고급 발주 직전: 지금 시험지를 저장(제목이 비면 범위로 임시 제목)하고 id 를 돌려준다 */
+  const genPrepare = async (scope, hasPhotos) => {
+    if (!draft) return null;
+    const { autoShare, ...base } = draft;
+    const title = (base.title || "").trim() || String(scope || (hasPhotos ? "사진으로 만든 문제" : "AI 문제")).replace(/\s+/g, " ").slice(0, 80);
+    const next = { ...base, title, updatedAt: Date.now(), ...(autoShare && !base.code ? { genAutoShare: true } : {}) };
+    if (!(await persist(upsert(examsRef.current, next)))) return null;
+    setDraft(autoShare !== undefined ? { ...next, autoShare } : next);
+    setSavedSnap(snapOf(next));
+    return next.id;
+  };
+  const genQueued = (job) => {
+    if (job) { jobsRef.current = [job, ...jobsRef.current.filter((j) => j.id !== job.id)]; setJobs(jobsRef.current); }
+    setScreen("list");
+    flash("Claude에게 요청했어요. 이 시험지에 '생성 중'이 보이고, 끝나면 알려 드려요.");
   };
 
   const upsert = (list, item) => (list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [item, ...list]);
@@ -5722,6 +5876,7 @@ function ExamMaker() {
 
   const removeExam = async (id) => {
     const e = exams.find((x) => x.id === id);
+    const g = e && genOf(e); if (g && g.st === "busy") await remote().jobCancel(g.job.id).catch(() => {});   // 지운 시험지의 발주가 새 시험지로 되살아나지 않게
     if (!(await persist(exams.filter((x) => x.id !== id)))) return;   // 실패 알림을 '삭제했습니다'로 덮지 않게
     if (e && e.code) remote().deleteQuiz(e.code, e.ownerKey);
     flash("삭제했습니다.");
@@ -5730,7 +5885,8 @@ function ExamMaker() {
   const duplicateExam = async (id) => {
     const e = exams.find((x) => x.id === id);
     if (!e) return;
-    const copy = normalizeExam({ ...JSON.parse(JSON.stringify(e)), id: uid(), title: `${e.title || "제목 없음"} (복사본)`, code: null, ownerKey: null, sharedHash: null, sharedAt: null, createdAt: Date.now(), updatedAt: Date.now() });
+    const g = genOf(e); if (g && g.st === "busy" && !e.code) return flash(BUSY_MSG);
+    const copy = normalizeExam({ ...JSON.parse(JSON.stringify(e)), gen: undefined, genAutoShare: undefined, id: uid(), title: `${e.title || "제목 없음"} (복사본)`, code: null, ownerKey: null, sharedHash: null, sharedAt: null, createdAt: Date.now(), updatedAt: Date.now() });
     copy.questions = copy.questions.map((q) => ({ ...q, id: uid() }));
     if (!(await persist([copy, ...exams]))) return;
     flash("복제했습니다.");
@@ -5739,7 +5895,7 @@ function ExamMaker() {
   /* 관리자 › 시험지 탭의 "복제": 다른 계정의 시험지를 내 시험지로(새 id, 공유 코드 없음) */
   const copyExamIn = async (e) => {
     if (!e) return;
-    const copy = normalizeExam({ ...JSON.parse(JSON.stringify(e)), id: uid(), title: `${e.title || "제목 없음"} (복사본)`, code: null, ownerKey: null, ownerId: undefined, ownerName: undefined, sharedHash: null, sharedAt: null, createdAt: Date.now(), updatedAt: Date.now() });
+    const copy = normalizeExam({ ...JSON.parse(JSON.stringify(e)), gen: undefined, genAutoShare: undefined, id: uid(), title: `${e.title || "제목 없음"} (복사본)`, code: null, ownerKey: null, ownerId: undefined, ownerName: undefined, sharedHash: null, sharedAt: null, createdAt: Date.now(), updatedAt: Date.now() });
     copy.questions = copy.questions.map((q) => ({ ...q, id: uid() }));
     if (!(await persist([copy, ...exams]))) return;
     flash("내 시험지로 복제했습니다.");
@@ -5955,7 +6111,7 @@ function ExamMaker() {
     if (fresh.length) {
       fresh.forEach((n) => toastedRef.current.add(n.id));
       flash(fresh.length === 1 ? `🔔 ${fresh[0].title}` : `🔔 새 알림 ${fresh.length}개 — 홈에서 확인하세요`);
-      if (fresh.some((n) => n.kind === "gen")) loadServerExams();
+      if (fresh.some((n) => n.kind === "gen")) { await loadServerExams(); loadJobs(); }
     }
   };
   useEffect(() => {
@@ -5974,8 +6130,10 @@ function ExamMaker() {
   const openNote = async (n) => {
     markSeen([n.id]);
     if (n.kind === "gen" && n.ref) {
-      if (!examsRef.current.find((x) => x.id === n.ref)) await loadServerExams();
-      if (examsRef.current.find((x) => x.id === n.ref)) return openExam(n.ref);
+      await loadServerExams(); await loadJobs();   // 발주 문항은 서버가 넣으므로 늘 새로 받는다
+      const e = examsRef.current.find((x) => x.id === n.ref);
+      const g = e && genOf(e, jobsRef.current);
+      if (e && !(g && (g.st === "fail" || g.st === "busy"))) return openExam(n.ref);
       return setScreen("list");
     }
     if (n.kind === "assign" && n.ref) { setCodeInput(n.ref); setCodeErr(""); setScreen("code"); return loadByCode(n.ref); }
@@ -6078,6 +6236,10 @@ function ExamMaker() {
           onExportAll={exportAll}
           onBack={goHome}
           onReload={() => loadServerExams(user)}
+          genOf={genOf}
+          onGenCancel={genCancel}
+          onGenRetry={genRetry}
+          onGenDismiss={genDismiss}
         />
         {overlays}
       </>
@@ -6101,7 +6263,11 @@ function ExamMaker() {
           genInit={genInit}
           genAuto={genAuto}
           genFiles={genFiles}
-          onGenInitUsed={() => { setGenInit(null); setGenAuto(false); setGenFiles(null); }}
+          onGenInitUsed={() => { setGenInit(null); setGenAuto(false); setGenFiles(null); setGenWeak(false); }}
+          genFresh={genFresh}
+          genWeak={genWeak}
+          onGenPrepare={remote().kind === "server" ? genPrepare : null}
+          onGenQueued={genQueued}
         />
         {overlays}
       </>
