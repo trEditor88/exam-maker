@@ -298,7 +298,9 @@ const store = {
 
 /* ── 서버 연동 (Apps Script) ─────────────────────
    서버 주소가 없으면 localStorage 로 같은 API 를 흉내 내어 한 기기 안에서 동작합니다. */
+const LOCAL_PAGE = typeof location !== "undefined" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);   // 서버 주소 바꾸기(localStorage sync)는 로컬 시험에서만 — 라이브에서 남이 심은 주소로 토큰이 가지 않게
 const syncUrl = () => {
+  if (!LOCAL_PAGE) return SYNC_URL;
   // 예전 기본 주소(workers.dev, 한국에서 LA 로 연결돼 느림)를 저장해 둔 기기는 지금 기본 주소(서울 연결)로(2026-11-05)
   try { const s = localStorage.getItem(LS_PREFIX + "sync"); return (s && !/^https:\/\/exam-api\.dawn-sea-4052\.workers\.dev\/?$/.test(s)) ? s : SYNC_URL; } catch (e) { return SYNC_URL; }
 };
@@ -308,8 +310,8 @@ async function apiGet(params) {
 }
 async function apiPost(body) {
   let r;
+  const a = authGet();
   try {
-    const a = authGet();
     /* 서버가 응답하지 않으면 무한 "불러오는 중" 대신 시간 초과로 끝낸다(AI 생성·사진 올리기는 넉넉히) */
     const long = /^(generate|aiEdit|jobCreate|jobPhoto|sh_upload|sh_confirm|reportRequest|reportGet|sh_note|sh_detail|jobFile)$/.test(String(body.action || ""));
     const ctl = typeof AbortController === "function" ? new AbortController() : null;
@@ -321,7 +323,10 @@ async function apiPost(body) {
   let j;
   try { j = await r.json(); } catch (e) { return { ok: false, error: "server", message: `HTTP ${r.status}` }; }   // 로그인 페이지·502 같은 HTML 응답은 "인터넷 연결" 이 아니라 서버 오류
   if (j && j.ok === false && j.error === "bad_token" && body.action !== "logout") {
-    /* 토큰이 죽었으면 저장된 로그인 정보를 지우고 앱(ExamMaker)에 알려 로그인 화면으로 보낸다 */
+    /* 토큰이 죽었으면 저장된 로그인 정보를 지우고 앱(ExamMaker)에 알려 로그인 화면으로 보낸다.
+       보낸 토큰이 지금 토큰과 다르면(그사이 다시 로그인함) 늦게 온 옛 응답이니 새 로그인은 두고 알리지도 않는다 */
+    const now = authGet();
+    if (((now && now.token) || "") !== ((a && a.token) || "")) return j;
     authSet(null);
     try { window.dispatchEvent(new Event("em-logout")); } catch (e) {}
   }
@@ -635,11 +640,13 @@ const SUBJ_FAM_RE = [["기타", /중국어|일본어|외국어|독일어|프랑�
 const subjKeyOf = (v) => String(v || "").replace(/\|/g, "").trim().slice(0, 20).trim() || "기타";   // 서버 repSubject 와 같은 규칙, 비면 '기타'
 const subjFamily = (v) => { const s = subjKeyOf(v); if (s === "기타") return "기타"; const hit = SUBJ_FAM_RE.find(([, re]) => re.test(s)); return hit ? hit[0] : "기타"; };
 const subjGuess = (title) => { const t = String(title || ""); const hit = SUBJ_FAM_RE.find(([, re]) => re.test(t)); return hit && hit[0] !== "기타" ? hit[0] : ""; };   // 제목으로 과목 추천(확정은 사용자)
+/* 사용자 값(시험지 코드·문항 id·과목)이 키인 객체에서 자기 칸만 읽는다(toString·__proto__ 가 상속 값을 돌려주지 않게) */
+const ownGet = (o, k) => (o && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, String(k)) ? o[String(k)] : undefined);
 /* 분석 리포트에 쓸 기록(2026-12-05 '리포트에 넣을 기록 고르기'): 서버 studentResults 의 sel = {x:[빼 둔 결과 id], xn:[빼 둔 오답노트 이름], s:{시험지 코드: 고른 과목}}.
    반환 quizzes 는 고른 과목을 덮어쓴 사본, items·notes 는 keepAll 이 아니면 뺀 기록을 걸러 낸 것(선생님 화면은 keepAll: 숫자는 다 넣고 흐리게만) */
 function repView(detail, keepAll) {
   const sel = (detail && detail.sel) || {}, xs = new Set((sel.x || []).map(String)), xn = new Set((sel.xn || []).map(String)), ov = sel.s || {};
-  const quizzes = {}; Object.entries((detail && detail.quizzes) || {}).forEach(([c, q]) => { quizzes[c] = ov[c] ? { ...q, subject: ov[c] } : q; });
+  const quizzes = Object.create(null); Object.entries((detail && detail.quizzes) || {}).forEach(([c, q]) => { const o = ownGet(ov, c); quizzes[c] = o ? { ...q, subject: o } : q; });   // 코드가 키: "__proto__" 여도 보통 칸
   const allItems = (detail && detail.items) || [], allNotes = (detail && detail.notes) || [];
   const offItem = (it) => xs.has(String(it.id)), offNote = (n) => xn.has(String(n.name));
   return { quizzes, items: keepAll ? allItems : allItems.filter((it) => !offItem(it)), notes: keepAll ? allNotes : allNotes.filter((n) => !offNote(n)), allItems, allNotes, offItem, offNote, report: detail && detail.report };
@@ -649,17 +656,17 @@ function repView(detail, keepAll) {
    틀린 문제만 찍은 것은 정답률을 왜곡하니 '오답노트에서 틀린 단원'(noteTopics)으로만 센다. 리포트(파이썬 report_stats)와 같은 계산 */
 function aggregateResults(items, quizzes, notes, group) {   // group: 과목 이름 → 묶을 칸 이름(분석 리포트 과목 칸: 계열·세부 과목). 없으면 과목 이름 그대로(리포트 파이썬과 같음)
   const gk = (v) => { const k = String(v || "").trim(); return group ? group(k) : k || "(과목 없음)"; };
-  const bySub = {}, byTag = {}, topics = {};
-  const addTag = (tag, ok) => { const g = (byTag[tag] = byTag[tag] || { c: 0, t: 0 }); g.t++; if (ok) g.c++; };
+  const bySub = Object.create(null), byTag = Object.create(null), topics = Object.create(null);   // 과목·태그 이름이 키: constructor·__proto__ 같은 이름도 보통 칸으로
+  const addTag = (tag, ok) => { tag = String(tag); const g = (byTag[tag] = byTag[tag] || { c: 0, t: 0 }); g.t++; if (ok) g.c++; };
   (items || []).forEach((it) => {
-    const q = (quizzes || {})[it.code] || {};
+    const q = ownGet(quizzes, it.code) || {};
     const sub = gk(q.subject);
     const s = (bySub[sub] = bySub[sub] || { c: 0, t: 0, n: 0 });
     s.c += it.score; s.t += it.total; s.n++;
-    if (Array.isArray(it.detail) && q.tags) it.detail.forEach((d) => (q.tags[d.q] || []).forEach((tag) => addTag(tag, d.ok)));
+    if (Array.isArray(it.detail) && q.tags) it.detail.forEach((d) => { if (!d || d.p) return; const tg = ownGet(q.tags, d.q); (Array.isArray(tg) ? tg : []).forEach((tag) => addTag(tag, d.ok)); });   // 채점 대기(p)는 분자·분모 모두 뺀다(점수 분모와 같게, 2026-12-06) — report_stats.py 와 같은 규칙
   });
   (notes || []).forEach((n) => {
-    if (!n.full) { (n.items || []).forEach((x) => { if (x.t && !x.ok) topics[x.t] = (topics[x.t] || 0) + 1; }); return; }
+    if (!n.full) { (n.items || []).forEach((x) => { if (x.t && !x.ok) { const k = String(x.t); topics[k] = (topics[k] || 0) + 1; } }); return; }
     const nk = gk(n.subject), s = (bySub[nk] = bySub[nk] || { c: 0, t: 0, n: 0 });
     s.c += n.total - n.wrong; s.t += n.total; s.n++;
     (n.items || []).forEach((x) => { if (x.t) addTag(x.t, x.ok); });
@@ -681,7 +688,7 @@ const WEAK_STOP = new Set(["단원", "범위", "문제", "시험", "중간", "�
 function weakPoints(src, o) {
   const opt = o || {}, quizzes = src.quizzes || {};
   let items = src.items || [], notes = src.notes || [];
-  const subjOf = (it) => String((quizzes[it.code] || {}).subject || "").trim();
+  const subjOf = (it) => String((ownGet(quizzes, it.code) || {}).subject || "").trim();
   let subj = String(opt.subject || "").trim();
   const scope = String(opt.scope || "").trim();
   if (!subj && scope) {   // 범위 글에 내가 푼 과목 이름이 있으면 그 과목으로
@@ -689,8 +696,8 @@ function weakPoints(src, o) {
     const words = scope.split(/[^0-9A-Za-z가-힣]+/).map((w) => w.replace(/^[0-9]+/, "")).filter((w) => w.length >= 2 && !WEAK_STOP.has(w));   // "1단원" → "단원"(흔한 낱말이라 뺌)
     subj = subs.sort((a, b) => b.length - a.length).find((x) => words.some((w) => w.startsWith(x))) || "";   // 낱말 앞머리로만("한국어"는 국어가 아님)
     if (!subj) {   // 과목 이름이 없으면("이차방정식"): 내가 푼 시험지 중 제목이 범위 낱말과 겹치는 것들의 과목 — 한 과목이 뚜렷할 때만(2등의 2배 넘게)
-      const cnt = {};
-      items.forEach((it) => { const q = quizzes[it.code] || {}, t = String(q.title || it.title || ""), s = subjOf(it); if (s && words.some((w) => t.includes(w))) cnt[s] = (cnt[s] || 0) + 1; });
+      const cnt = Object.create(null);
+      items.forEach((it) => { const q = ownGet(quizzes, it.code) || {}, t = String(q.title || it.title || ""), s = subjOf(it); if (s && words.some((w) => t.includes(w))) cnt[s] = (cnt[s] || 0) + 1; });
       const rank = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
       subj = rank.length && (rank.length === 1 || cnt[rank[0]] > 2 * cnt[rank[1]]) ? rank[0] : "";
     }
@@ -751,8 +758,11 @@ const escHtml = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "
 /* 단위(숫자가 앞에 붙어도: 60km/h, 10m/s, 5g/L)와 and/or 는 분수가 아님. 수식(xy/z, dy/dx, n/m)은 분수 */
 const FRAC_UNIT_A = new Set(["km", "m", "cm", "mm", "kg", "g", "mg", "l", "ml", "mol", "w", "j", "n", "kwh"]);
 const FRAC_UNIT_B = new Set(["s", "h", "min", "l", "ml", "kg", "g", "m", "cm", "km", "mol"]);
+const FRAC_WORD2 = new Set("is am be do go he we me my no on in at to of or if it up so an as by us ok".split(" "));
 function notFrac(a, b, after, before) {
   if (a.toLowerCase() === "and" && b.toLowerCase() === "or") return true;
+  // 영문 낱말끼리(is/are, he/she, TCP/IP, yes/no)는 빗금 그대로. 두 글자끼리는 흔한 영어 낱말일 때만(선분 비 AB/CD·식 ab/cd·미분 dy/dx 는 분수, 12-09 2바퀴)
+  if (/^[A-Za-z]{2,}$/.test(a) && /^[A-Za-z]{2,}$/.test(b) && (a.length > 2 || b.length > 2 || (FRAC_WORD2.has(a.toLowerCase()) && FRAC_WORD2.has(b.toLowerCase())))) return true;
   const au = a.replace(/^\d+/, "").toLowerCase(), bu = b.toLowerCase();
   if (au && FRAC_UNIT_A.has(au) && FRAC_UNIT_B.has(bu) && au !== bu && !(au === "n" && !/^\d/.test(a))) return true;   // n/m 같은 글자 하나 수식은 분수(숫자가 붙은 5N/m 은 단위)
   if (/^\d+$/.test(a) && /^\d+$/.test(b)) {                                                   // 날짜: 12/05, 9/30까지, 10/3(금), 9/30~10/2
@@ -761,10 +771,17 @@ function notFrac(a, b, after, before) {
   }
   return false;
 }
-function mathHtml(raw) {
+function mathHtml(raw, depth) {
   const t = String(raw == null ? "" : raw);
-  if (!MATH_HINT.test(t)) return escHtml(t);
-  const close = (i, open, shut) => { let d = 0; for (let j = i; j < t.length; j++) { if (t[j] === open) d++; else if (t[j] === shut && --d === 0) return j; } return -1; };
+  if (!MATH_HINT.test(t) || t.length > 5000 || (depth || 0) > 40) return escHtml(t);   // 아주 긴 글·깊은 괄호는 수식 처리 없이(괄호 짝 찾기가 길이 제곱으로 느려지고 재귀가 넘침)
+  const sub = (s) => mathHtml(s, (depth || 0) + 1);
+  // 괄호 짝은 종류별로 한 번만 훑어 표로(여는 괄호마다 끝까지 다시 세면 길이 제곱 — 5000자 바로 아래 칸 100개로 25초 멈추던 것, 12-09 2바퀴)
+  const pairs = {};
+  const close = (i, open, shut) => {
+    let m = pairs[open];
+    if (!m) { m = pairs[open] = new Int32Array(t.length).fill(-1); const st = []; for (let j = 0; j < t.length; j++) { if (t[j] === open) st.push(j); else if (t[j] === shut && st.length) m[st.pop()] = j; } }
+    return m[i];
+  };
   const tokenAt = (i) => { const m = /^-?[0-9A-Za-z.]+/.exec(t.slice(i)); return m ? m[0] : ""; };
   const isWord = (c) => !!c && /[0-9A-Za-z가-힣]/.test(c);
   const frac = (a, b) => `<span class="m-frac"><span>${a}</span><span>${b}</span></span>`;
@@ -774,7 +791,7 @@ function mathHtml(raw) {
     // 근호: √( … ) / sqrt( … ) / √토큰
     if (c === "√" || t.startsWith("sqrt(", i)) {
       const st = c === "√" ? i + 1 : i + 4;
-      if (t[st] === "(") { const e = close(st, "(", ")"); if (e > 0) { out += `<span class="m-rt">√<span class="m-rad">${mathHtml(t.slice(st + 1, e))}</span></span>`; i = e + 1; continue; } }
+      if (t[st] === "(") { const e = close(st, "(", ")"); if (e > 0) { out += `<span class="m-rt">√<span class="m-rad">${sub(t.slice(st + 1, e))}</span></span>`; i = e + 1; continue; } }
       const tk = c === "√" ? /^[0-9A-Za-z.]+/.exec(t.slice(st)) : null;
       if (tk) { out += `<span class="m-rt">√<span class="m-rad">${escHtml(tk[0])}</span></span>`; i = st + tk[0].length; continue; }
       out += escHtml(c); i++; continue;
@@ -782,8 +799,8 @@ function mathHtml(raw) {
     // 괄호 분수: (A)/(B)
     if (c === "(") {
       const e = close(i, "(", ")");
-      if (e > 0 && t[e + 1] === "/" && t[e + 2] === "(") { const e2 = close(e + 2, "(", ")"); if (e2 > 0) { out += frac(mathHtml(t.slice(i + 1, e)), mathHtml(t.slice(e + 3, e2))); i = e2 + 1; continue; } }
-      if (e > 0 && t[e + 1] === "/") { const m = /^[0-9A-Za-z]{1,4}(?![0-9A-Za-z\/])/.exec(t.slice(e + 2)); if (m) { out += frac(mathHtml(t.slice(i + 1, e)), escHtml(m[0])); i = e + 2 + m[0].length; continue; } }
+      if (e > 0 && t[e + 1] === "/" && t[e + 2] === "(") { const e2 = close(e + 2, "(", ")"); if (e2 > 0) { out += frac(sub(t.slice(i + 1, e)), sub(t.slice(e + 3, e2))); i = e2 + 1; continue; } }
+      if (e > 0 && t[e + 1] === "/") { const m = /^[0-9A-Za-z]{1,4}(?![0-9A-Za-z\/])/.exec(t.slice(e + 2)); if (m) { out += frac(sub(t.slice(i + 1, e)), escHtml(m[0])); i = e + 2 + m[0].length; continue; } }
     }
     // 짧은 토큰 분수: 1/2, a/b (앞이 글자에 붙어 있지 않을 때, 각 4자 이하). 뒤에 조사가 붙어도(9/x의, n/m으로) 분수.
     // 수식이 아닌 빗금은 그대로: 영문 단어끼리(km/h, and/or), 단위(m/s, g/L), 날짜(12/05, 9/30까지)
@@ -792,12 +809,12 @@ function mathHtml(raw) {
       if (m && notFrac(m[1], m[2], t.slice(i + m[0].length), t.slice(Math.max(0, i - 12), i))) { out += escHtml(m[0]); i += m[0].length; continue; }
       if (m) { out += frac(escHtml(m[1]), escHtml(m[2])); i += m[0].length; continue; }
       const m2 = /^([0-9A-Za-z]{1,4})\/\(/.exec(t.slice(i));
-      if (m2) { const st = i + m2[0].length - 1, e2 = close(st, "(", ")"); if (e2 > 0) { out += frac(escHtml(m2[1]), mathHtml(t.slice(st + 1, e2))); i = e2 + 1; continue; } }
+      if (m2) { const st = i + m2[0].length - 1, e2 = close(st, "(", ")"); if (e2 > 0) { out += frac(escHtml(m2[1]), sub(t.slice(st + 1, e2))); i = e2 + 1; continue; } }
     }
     // 위첨자·아래첨자: x^2, x^(n+1), x^{2}, x_1, a_(n+1)
     if ((c === "^" || (c === "_" && /[A-Za-z)]/.test(t[i - 1] || ""))) && i > 0) {
       const tag = c === "^" ? "sup" : "sub", n1 = t[i + 1];
-      if (n1 === "(" || n1 === "{") { const e = close(i + 1, n1, n1 === "(" ? ")" : "}"); if (e > 0) { out += `<${tag}>${mathHtml(t.slice(i + 2, e))}</${tag}>`; i = e + 1; continue; } }
+      if (n1 === "(" || n1 === "{") { const e = close(i + 1, n1, n1 === "(" ? ")" : "}"); if (e > 0) { out += `<${tag}>${sub(t.slice(i + 2, e))}</${tag}>`; i = e + 1; continue; } }
       const tk = tokenAt(i + 1);
       if (tk) { out += `<${tag}>${escHtml(tk)}</${tag}>`; i += 1 + tk.length; continue; }
     }
@@ -891,7 +908,8 @@ const withOwnOptions = (exam) => ({ ...exam, questions: exam.questions.map((q) =
 const LEVEL_COLOR = { 기초: "#15803D", 기본: "#0066CC", 발전: "#D4A017", 심화: "#C0392B" };
 const LEVEL_SOFT = { 기초: "#E6F4EA", 기본: "#E8F1FB", 발전: "#FBF3D6", 심화: "#FBE9E7" };
 const CIRCLED = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪", "⑫"];
-const mark = (i) => CIRCLED[i] || `(${i + 1})`;
+const mark = (i) => (Number.isInteger(i) && i >= 0 ? CIRCLED[i] || `(${i + 1})` : "");   // 정수 번호만(인쇄 창 HTML 에 그대로 들어가므로 문자열 정답은 버림)
+const ansIdx = (v) => (Array.isArray(v) ? v.map((x) => (typeof x === "string" && /^\d{1,3}$/.test(x) ? Number(x) : x)).filter((x) => Number.isInteger(x) && x >= 0) : []);   // 정답 번호 배열을 0 이상 정수만으로
 /* 문항 번호: 가지형(같은 원본 번호의 (1)(2)… — src "03 (1)"·"3-1", 또는 같은 지문 아래 "(1) …"로 시작하는 문제)이 이어지면
    한 번호 아래 3-1, 3-2 로 묶어 뒤 번호가 밀리지 않게 한다. 저장된 문제는 그대로 두고 보여 주는 번호만 바꾼다 */
 function branchKey(q) {
@@ -913,7 +931,7 @@ function qNums(qs) {
   }
   return out;
 }
-const qNumMap = (qs) => { const m = {}; const nums = qNums(qs); (qs || []).forEach((q, i) => { m[String(q.id)] = nums[i]; }); return m; };
+const qNumMap = (qs) => { const m = Object.create(null); const nums = qNums(qs); (qs || []).forEach((q, i) => { m[String(q.id)] = nums[i]; }); return m; };
 /* 3-1 처럼 보일 때 문제 글 앞의 "(1) "은 번호와 겹치므로 화면에서만 뺀다 */
 const branchText = (t, no) => (String(no).indexOf("-") > 0 ? String(t || "").replace(/^\s*\(\d{1,2}\)(?=\s|$)\s*/, "") : t);
 
@@ -950,9 +968,12 @@ function normGen(g) {
 }
 
 /* 옛 "[변형]" 시험지는 문제 글 앞에 원본 번호("08 ", "01 (2) ")가 붙어 있었다 → src 로 옮긴다 */
-function legacySrc(q, title) {
+const LEGACY_NUM = /^\d{2}(?:\s*\(\d{1,2}\))?\s+(?=\S)/;
+const legacyAll = (qs) => qs.length >= 2 && qs.every((q) => LEGACY_NUM.test(asStr(q && q.text)));   // 문항이 모두 두 자리 번호로 시작하면 옛 모양으로 본다("12 다음 중…")
+function legacySrc(q, title, all) {
   if (q.src || !/^\[변형\]/.test(title || "")) return q;
-  const m = /^(\d{2,3}(?:\s*\(\d{1,2}\))?)\s+(?=\S)/.exec(q.text);
+  // 옛 모양(앞 0 붙은 두 자리 "08 ", 가지 번호 "13 (2) ")만 — "100 이하의 자연수…" 같은 글의 숫자는 그대로. 10~99 는 시험지 문항이 모두 그런 모양일 때만(all)
+  const m = (all ? /^(\d{2}(?:\s*\(\d{1,2}\))?)\s+(?=\S)/ : /^(0\d(?:\s*\(\d{1,2}\))?|\d{2}\s*\(\d{1,2}\))\s+(?=\S)/).exec(q.text);
   return m ? { ...q, src: m[1].replace(/\s+/g, " "), text: q.text.slice(m[0].length) } : q;
 }
 function normalizeExam(x) {
@@ -965,7 +986,7 @@ function normalizeExam(x) {
     title: asStr(src.title),
     desc: asStr(src.desc),
     options,
-    questions: questionsRaw.map((q) => legacySrc(normalizeQuestion(q, options.length), asStr(src.title))),
+    questions: ((qs) => { const all = legacyAll(qs); return qs.map((q) => legacySrc(q, asStr(src.title), all)); })(questionsRaw.map((q) => normalizeQuestion(q, options.length))),
     shuffle: !!src.shuffle,
     subject: asStr(src.subject),
     level: LEVELS.indexOf(src.level) >= 0 ? src.level : "기본",
@@ -1060,7 +1081,8 @@ function parsePayload(raw) {
   if (!data || typeof data !== "object") return null;
   const options = Array.isArray(data.options) ? data.options.map(asStr) : [];
   if (options.length < 2) return null;
-  const questions = Array.isArray(data.questions) ? data.questions.map((q) => legacySrc(normalizeQuestion(q, options.length), asStr(data.title))) : [];
+  const questionsN = Array.isArray(data.questions) ? data.questions.map((q) => normalizeQuestion(q, options.length)) : [], legAll = legacyAll(questionsN);
+  const questions = questionsN.map((q) => legacySrc(q, asStr(data.title), legAll));
   if (!questions.length) return null;
   return {
     title: asStr(data.title) || "제목 없음",
@@ -1139,7 +1161,7 @@ function buildRun(src, code, onlyIds, fixed) {
   let qs = src.questions.map((q) => {
     const own = Array.isArray(q.options) && q.options.length >= 2 ? q.options : null;
     const base = own || shared;
-    const saved = fixed && fixed.perm ? fixed.perm[q.id] : null;
+    const saved = fixed && fixed.perm ? ownGet(fixed.perm, q.id) : null;
     const perm = own ? (okPerm(saved, base.length) ? saved : src.shuffle ? shuffled(range(base.length)) : range(base.length)) : sharedPerm;
     const pos = {};
     perm.forEach((orig, disp) => (pos[orig] = disp));
@@ -1152,7 +1174,7 @@ function buildRun(src, code, onlyIds, fixed) {
   });
   if (onlyIds) qs = qs.filter((q) => onlyIds.has(q.id));
   if (fixed && Array.isArray(fixed.order)) {
-    const at = {}; fixed.order.forEach((id, i) => (at[id] = i));
+    const at = Object.create(null); fixed.order.forEach((id, i) => (at[id] = i));
     qs = [...qs].sort((a, b) => (at[a.id] ?? 1e9) - (at[b.id] ?? 1e9));
   } else if (src.shuffle) qs = shuffleGroups(qs);
   return {
@@ -1544,6 +1566,9 @@ function FilePick({ onFiles, count, inputRef, label = "사진 고르기", accept
     </div>
   );
 }
+/* D-날짜: 지났는지는 시각으로, 남은 날은 한국 날짜(자정) 차이로(30분 뒤 마감이 D-1 로 보이지 않게). 지났으면 "" */
+const kstDay = (ms) => Math.floor((ms + 9 * 3600000) / 86400000);
+const dDayLabel = (dl, now) => { if (dl < now) return ""; const days = kstDay(dl) - kstDay(now); return days === 0 ? "D-0 (오늘)" : `D-${days}`; };
 /* 홈 히어로: 가장 가까운 마감 → 남은 배정 → 확인 질문 → 인사, 순서로 실제 데이터를 보여 준다 */
 function HomeHero({ d, user, onOpen, onAssign, onStudy, onCode }) {
   const now = Date.now();
@@ -1551,7 +1576,7 @@ function HomeHero({ d, user, onOpen, onAssign, onStudy, onCode }) {
   const next = todo.filter(assignDeadline).sort((a, b) => assignDeadline(a) - assignDeadline(b))[0];
   let title, sub, go;
   if (d === null) { title = `안녕하세요, ${user.name} 👋`; sub = "오늘 할 일을 불러오는 중…"; go = null; }
-  else if (next) { const dl = assignDeadline(next); const days = Math.ceil((dl - now) / 86400000); title = days < 0 ? `${next.title} 기한 지남` : `${next.title} D-${Math.max(0, days)}`; sub = `${fmtDateTime(dl)} 마감 · 눌러서 바로 풀기`; go = () => onOpen(next.code); }
+  else if (next) { const dl = assignDeadline(next); const dd = dDayLabel(dl, now); title = dd ? `${next.title} ${dd}` : `${next.title} 기한 지남`; sub = `${fmtDateTime(dl)} 마감 · 눌러서 바로 풀기`; go = () => onOpen(next.code); }
   else if (todo.length) { title = `풀어야 할 시험 ${todo.length}개`; sub = "마감은 없지만 미리 끝내 두면 마음이 편해요."; go = onAssign; }
   else if (d.pending) { title = `확인 질문 ${d.pending}개가 기다려요`; sub = "오답노트에서 답해 주면 다음 처리 때 반영됩니다."; go = onStudy; }
   else { title = `안녕하세요, ${user.name} 👋`; sub = "오늘도 화이팅! 코드를 넣거나 새 시험지를 만들어 보세요."; go = onCode; }
@@ -2230,7 +2255,8 @@ function ItemAnalysis({ exam, items, reports }) {
 /* 응시 기록을 CSV(엑셀)로 내려받기: 이름·점수·시간·제출 시각 + 문항별 O/X */
 function resultsCsv(exam, items) {
   const qs = (exam && exam.questions) || [];
-  const cell = (v) => { const t = String(v == null ? "" : v); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const cell = (v) => { let t = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;   // 엑셀이 수식으로 실행하지 않게(학생 이름 "=HYPERLINK(…)" 등)
+    return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const head = ["이름", "점수", "만점", "걸린 시간(초)", "제출 시각", ...qNums(qs).map((n) => `${n}번`)];
   const lines = items.map((r) => {
     const dm = detailMap(r);
@@ -2263,7 +2289,10 @@ function ResultsModal({ code, ownerKey, onClose, flash, exam }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
+  const [clearAsk, setClearAsk] = useState(false);   // 기록 비우기도 시험지 삭제처럼 두 번 눌러야
   const clear = async () => {
+    if (!clearAsk) return setClearAsk(true);
+    setClearAsk(false);
     const r = await remote().clearResults(code, ownerKey);
     if (!r.ok) return flash(errMsg(r));
     setItems([]);
@@ -2306,7 +2335,8 @@ function ResultsModal({ code, ownerKey, onClose, flash, exam }) {
       <div style={{ display: "grid", gap: 8 }}>
         <Btn kind="soft" onClick={load} disabled={busy}>새로고침</Btn>
         {items && items.length > 0 && <Btn kind="soft" onClick={() => downloadFile(`응시기록_${code}.csv`, resultsCsv(exam, items), "text/csv;charset=utf-8")}>CSV로 내려받기(엑셀)</Btn>}
-        {items && items.length > 0 && <Btn kind="danger" onClick={clear}>기록 비우기</Btn>}
+        {items && items.length > 0 && <Btn kind="danger" onClick={clear}>{clearAsk ? "정말 비울까요? 되돌릴 수 없어요" : "기록 비우기"}</Btn>}
+        {clearAsk && <Btn kind="ghost" onClick={() => setClearAsk(false)}>취소</Btn>}
         <Btn kind="ghost" onClick={onClose}>닫기</Btn>
       </div>
     </Modal>
@@ -2399,7 +2429,7 @@ function printableItems(src) {
   const shared = src.options || [];
   const strip = (t) => String(t || "").replace(/\s*[\(（]\s*정답\s*\d+\s*개\s*[\)）]\s*$/, "");   // 본문 끝의 "(정답 N개)"는 지우고 양식이 한 번만 붙인다
   const nums = qNums(src.questions || []);
-  return (src.questions || []).map((q, i, arr) => ({ no: nums[i], type: q.type || "mc", answerText: q.answerText || "", svg: sanitizeSvg(q.svg), passage: q.passage && (i === 0 || (arr[i - 1].passage || "") !== q.passage) ? q.passage : "", text: strip(branchText(q.text, nums[i])), options: (q.type && q.type !== "mc") ? [] : (Array.isArray(q.options) && q.options.length >= 2 ? q.options : shared), answers: q.answers || [], explain: q.explain || "", src: q.src || "" }));
+  return (src.questions || []).map((q, i, arr) => ({ no: nums[i], type: q.type || "mc", answerText: q.answerText || "", svg: sanitizeSvg(q.svg), passage: q.passage && (i === 0 || (arr[i - 1].passage || "") !== q.passage) ? q.passage : "", text: strip(branchText(q.text, nums[i])), options: (q.type && q.type !== "mc") ? [] : (Array.isArray(q.options) && q.options.length >= 2 ? q.options : Array.isArray(shared) ? shared : []), answers: ansIdx(q.answers), explain: q.explain || "", src: q.src || "" }));   // 정답은 정수만(서버에서 받은 그대로의 시험지도 인쇄 HTML 에 들어감)
 }
 function quizKindLabel(items) {
   const mc = items.filter((q) => q.type === "mc");
@@ -2646,17 +2676,20 @@ async function readMaterialFile(file, maxImages) {
   if (["hwp", "doc", "ppt"].includes(ext)) return { text: "", images: [], info: "읽을 수 없음", warn: `옛 ${ext.toUpperCase()} 형식은 브라우저에서 못 읽어요. 그 프로그램에서 'PDF로 저장'(한글은 hwpx 도 가능)한 뒤 올려 주세요.` };
   return { text: "", images: [], info: "읽을 수 없음", warn: "지원하지 않는 형식이에요(사진·PDF·docx·pptx·hwpx·txt)." };
 }
-/* 서버가 준 HTML(리포트·오답노트)을 새 창에 쓸 때 스크립트 실행을 막는 CSP 를 앞에 붙인다(같은 origin 이라 토큰 접근 차단) */
-/* print=true 면 열고 바로 인쇄 창(PDF 로 저장도 여기서). 새 창 안의 스크립트는 막혀 있어 이쪽에서 print() 를 부른다 */
+/* 서버가 준 HTML(리포트·오답노트)은 새 창 문서에 직접 쓰지 않는다: 우리가 만든 껍데기(맨 앞에 스크립트 금지 CSP) 안의 sandbox iframe 에 담는다.
+   (예전처럼 <head> 뒤에 CSP 를 끼우면 <header>·주석 속 <head>·head 앞 script 에서 무효였음.) 원래 HTML 안 스크립트는 예전에도 막혀 있어 기능이 기대지 않음.
+   allow-same-origin 은 바깥에서 iframe 만 인쇄(여러 쪽)하려고 — allow-scripts 와 같이 쓰면 안 됨(스크립트가 이 사이트 토큰을 읽게 됨) */
+/* print=true 면 열고 바로 인쇄 창(PDF 로 저장도 여기서) */
 function openHtmlWindow(html, flash, print) {
   const w = window.open("", "_blank");
   if (!w) { flash && flash("팝업이 막혀 있습니다. 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요."); return; }
-  const csp = `<meta http-equiv="Content-Security-Policy" content="script-src 'none'">`;
   const h = String(html || "");
-  const m = /<head[^>]*>/i.exec(h);
-  w.document.write(m ? h.slice(0, m.index + m[0].length) + csp + h.slice(m.index + m[0].length) : csp + h);
+  w.document.write(`<!doctype html><html lang="ko"><head><meta http-equiv="Content-Security-Policy" content="script-src 'none'"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>보기</title><style>html,body{margin:0;height:100%;background:#fff}iframe{display:block;border:0;width:100%;height:100%}</style></head><body><iframe sandbox="allow-same-origin allow-popups allow-modals"></iframe></body></html>`);
   w.document.close();
-  if (print) setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 600);   // 글꼴·그림이 그려질 시간
+  try { const t = new DOMParser().parseFromString(h, "text/html").title; if (t) w.document.title = t; } catch (e) {}   // DOMParser 는 스크립트를 실행하지 않음. PDF 파일 이름이 원래 제목으로
+  const fr = w.document.querySelector("iframe");
+  if (print) fr.addEventListener("load", () => setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { try { w.print(); } catch (e2) {} } }, 600), { once: true });   // 글꼴·그림이 그려질 시간
+  fr.srcdoc = h;   // 속성으로 넣어 따옴표 이스케이프 걱정 없이
 }
 
 /* ── AI 문제 생성 모달 ───────────────────────── */
@@ -2760,7 +2793,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
   const tbIdx = tbSel === "auto" ? sugIdx : tbSel === "none" ? -1 : Number(tbSel);
   const textbook = tbIdx >= 0 && tbs[tbIdx] ? tbLabel(tbs[tbIdx]) : "";
   const weakList = useMemo(() => (weakOn && weakSrc && weakSrc !== "err" ? weakPoints(repView(weakSrc), { subject: subject || "", scope: scope.trim() }) : []), [weakOn, weakSrc, subject, scope]);
-  const weakPick = weakOn ? weakList.filter((x) => !weakOff[x.k]).map((x) => x.k) : [];
+  const weakPick = weakOn ? weakList.filter((x) => !ownGet(weakOff, x.k)).map((x) => x.k) : [];
   const run = async () => {
     if (busy || reading || (!scopeOrFiles() && !(mode === "pro" && photos.length))) return;
     setBusy(true);
@@ -2799,6 +2832,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
     }
     const plan = kindPlan(count);
     const r = await genByPlan(plan);
+    if (!alive.current) return;   // 만드는 중에 창을 닫았으면 늦게 온 결과는 버린다
     setBusy(false); setProg("");
     if (r.remaining != null) setAiLeft((x) => ({ ...(x || {}), gen: r.remaining }));
     if (!r.ok) {
@@ -2905,7 +2939,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
                       <div style={{ color: C.sub, marginBottom: 6 }}>{subject ? `${subject} ` : ""}기록에서 찾은 약점 — 빼고 싶은 것은 눌러서 끄세요. 켠 약점을 겨냥한 문제가 절반쯤, 나머지는 범위 전체에서 나옵니다.</div>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                         {weakList.map((x) => {
-                          const on = !weakOff[x.k];
+                          const on = !ownGet(weakOff, x.k);
                           return (
                             <button key={x.k} type="button" className="em-btn" aria-pressed={on} onClick={() => setWeakOff((o) => ({ ...o, [x.k]: on }))}
                               style={{ fontFamily: FONT, fontSize: 13.5, minHeight: 36, padding: "4px 10px", borderRadius: 999, cursor: "pointer", border: `1px solid ${on ? C.accent : C.line}`, background: on ? C.card : "transparent", color: on ? C.ink : C.sub, textDecoration: on ? "none" : "line-through", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -3243,7 +3277,7 @@ function PaperEditor({ draft, setDraft, flash, aiOk, hist, freshIds }) {
                     <Figure svg={q.svg} style={{ margin: 0 }} />
                     {on && figOn && <button type="button" className="pq-trash" aria-label="그림 지우기" title="그림 지우기" onClick={(e) => { e.stopPropagation(); patchQ(q.id, { svg: "" }); setFigOn(false); flash("그림을 지웠습니다. 되돌리려면 ↶(실행 취소)"); }}><PpIco n="trash" /></button>}
                   </div>
-                ) : figWant[q.id] ? <div className="pq-figph">그림 자리 — {aiOk ? "⋮ › AI 사용 › 그림 생성" : "'자세히 편집'에서 그림(SVG) 넣기"}</div> : null}
+                ) : ownGet(figWant, q.id) ? <div className="pq-figph">그림 자리 — {aiOk ? "⋮ › AI 사용 › 그림 생성" : "'자세히 편집'에서 그림(SVG) 넣기"}</div> : null}
                 {!ed("text") && sp.rest.length > 0 && <div className={on ? "pq-ed" : undefined} style={{ display: "block" }} onClick={on ? (e) => { e.stopPropagation(); start("text")(); } : undefined}><QRest rest={sp.rest} /></div>}
                 {type === "mc" && <div className={"pq-opts " + (opts.every((o) => String(o).length <= 14) ? "two" : "one")}>
                   {opts.map((o, oi) => (
@@ -3304,6 +3338,7 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
   const histGo = (from, to) => {
     const h = hist.current; if (!h[from].length) return;
     const snap = h[from].pop(); h[to].push(draft); h.skip = true; h.last = 0;
+    setUndoDel(null);   // 실행 취소로 지운 문항이 돌아왔을 수 있다: '되돌리기'로 한 번 더 넣지 않게
     setDraft((d) => ({ ...d, ...pickContent(snap) })); setHv((v) => v + 1);
   };
   const undo = () => histGo("past", "future"), redo = () => histGo("future", "past");
@@ -3380,8 +3415,10 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
   /* AI 생성 결과(기본 방식): 고르는 창 없이 전부 바로 넣고 '새로 만든 문항' 표시 + 실행 취소(2026-12-05) */
   const addGenerated = (qs, title, info) => {
     const add = qs.map((q) => ({ id: uid(), text: q.text, explain: q.explain || "", options: q.type && q.type !== "mc" ? null : q.options, answers: q.answers, type: q.type || "mc", answerText: q.answerText || "", tags: q.tags || [], svg: q.svg || "", passage: q.passage || "", ...(q.weak ? { weak: String(q.weak).slice(0, 40) } : {}) }));   // 그림·지문도 함께(빠지면 도형 문항이 그림 없이 들어감)
-    const existing = draft.questions.filter((q) => q.text.trim() || q.answers.length || (q.answerText || "").trim());
-    upd({ questions: [...existing, ...add], title: draft.title.trim() ? draft.title : title || "" });
+    setDraft((d) => {   // 만드는 사이에 고친 내용 위에 넣는다(누른 때의 옛 draft 로 덮지 않게)
+      const existing = d.questions.filter((q) => q.text.trim() || q.answers.length || (q.answerText || "").trim());
+      return { ...d, questions: [...existing, ...add], title: d.title.trim() ? d.title : title || "" };
+    });
     setGenOpen(false);
     setFresh({ ids: new Set(add.map((q) => q.id)), n: add.length, dropped: (info && info.dropped) || 0, failed: (info && info.failed) || "" });
   };
@@ -3405,9 +3442,13 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
   };
   const undoDelete = () => {
     if (!undoDel) return;
-    const qs = [...draft.questions];
-    qs.splice(Math.min(undoDel.qi, qs.length), 0, undoDel.q);
-    upd({ questions: qs });
+    const u = undoDel;
+    setDraft((d) => {
+      if (d.questions.some((q) => q.id === u.q.id)) return d;   // 이미 돌아와 있으면(Ctrl+Z 등) 다시 넣지 않는다(같은 id 두 개)
+      const qs = [...d.questions];
+      qs.splice(Math.min(u.qi, qs.length), 0, u.q);
+      return { ...d, questions: qs };
+    });
     setUndoDel(null);
   };
   /* 저장하지 않은 채 탭을 닫거나 새로고침하면 브라우저 경고 */
@@ -3510,13 +3551,13 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
               </div>
             </div>
             <div style={{ margin: "0 0 10px" }}><Seg value={q.type || "mc"} onChange={(v) => setQType(qi, v)} items={[["mc", "객관식"], ["short", "주관식"], ["essay", "서술형"]]} /></div>
-            {(q.passage || pasOpen[q.id]) && (
+            {(q.passage || ownGet(pasOpen, q.id)) && (
               <Field value={q.passage || ""} onChange={(v) => setQPassage(qi, v)} placeholder="지문 (같은 지문을 이어지는 문항에도 넣으면 화면·인쇄에서 한 번만 보입니다)" multiline rows={4} maxLength={4000} style={{ marginBottom: 8, fontSize: 14.5, background: C.lineSoft }} ariaLabel={`${qi + 1}번 지문`} />
             )}
             <Field value={q.text} onChange={(v) => setQ(qi, { text: v })} placeholder="문제를 입력하세요" multiline />
-            {q.svg && !figOpen[q.id] && <Figure svg={q.svg} />}
-            <div style={{ marginTop: 6 }}><TextBtn tone="sub" onClick={() => setFigOpen({ ...figOpen, [q.id]: !figOpen[q.id] })} style={{ padding: 0, fontSize: 13 }}>{figOpen[q.id] ? "그림 코드 닫기" : q.svg ? "그림(SVG) 고치기" : "그림(SVG) 넣기"}</TextBtn>{!q.passage && !pasOpen[q.id] && <TextBtn tone="sub" onClick={() => { setPasOpen({ ...pasOpen, [q.id]: true }); if (qi > 0 && draft.questions[qi - 1].passage) setQ(qi, { passage: draft.questions[qi - 1].passage }); }} style={{ padding: 0, fontSize: 13, marginLeft: 10 }}>지문 넣기{qi > 0 && draft.questions[qi - 1].passage ? " (앞 문항과 같은 지문)" : ""}</TextBtn>}</div>
-            {figOpen[q.id] && (
+            {q.svg && !ownGet(figOpen, q.id) && <Figure svg={q.svg} />}
+            <div style={{ marginTop: 6 }}><TextBtn tone="sub" onClick={() => setFigOpen({ ...figOpen, [q.id]: !ownGet(figOpen, q.id) })} style={{ padding: 0, fontSize: 13 }}>{ownGet(figOpen, q.id) ? "그림 코드 닫기" : q.svg ? "그림(SVG) 고치기" : "그림(SVG) 넣기"}</TextBtn>{!q.passage && !ownGet(pasOpen, q.id) && <TextBtn tone="sub" onClick={() => { setPasOpen({ ...pasOpen, [q.id]: true }); if (qi > 0 && draft.questions[qi - 1].passage) setQ(qi, { passage: draft.questions[qi - 1].passage }); }} style={{ padding: 0, fontSize: 13, marginLeft: 10 }}>지문 넣기{qi > 0 && draft.questions[qi - 1].passage ? " (앞 문항과 같은 지문)" : ""}</TextBtn>}</div>
+            {ownGet(figOpen, q.id) && (
               <div style={{ marginTop: 6 }}>
                 <Field value={q.svg || ""} onChange={(v) => setQ(qi, { svg: sanitizeSvg(v) || (v.trim() ? q.svg : "") })} placeholder={'<svg viewBox="0 0 320 200" ...> … </svg>  (도형·그래프·표. AI가 만든 문제는 자동으로 들어옵니다)'} multiline rows={4} maxLength={20000} style={{ fontSize: 12.5, fontFamily: "ui-monospace, Consolas, monospace" }} ariaLabel={`${qi + 1}번 그림 코드`} />
                 <Figure svg={q.svg} />
@@ -3559,7 +3600,7 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
               })}
             </div>}
             <Field value={q.explain} onChange={(v) => setQ(qi, { explain: v })} placeholder="해설 (선택)" multiline rows={1} maxLength={500} style={{ marginTop: 12, fontSize: 14.5, background: C.lineSoft }} />
-            <Field value={tagsRaw[q.id] !== undefined ? tagsRaw[q.id] : (q.tags || []).join(", ")} onChange={(v) => { setTagsRaw({ ...tagsRaw, [q.id]: v }); setQ(qi, { tags: splitTags(v) }); }} placeholder="태그 (선택, 쉼표로) 예: 이온, 화학 반응식" maxLength={120} style={{ marginTop: 8, fontSize: 13.5, padding: "9px 11px" }} ariaLabel={`${qi + 1}번 태그`} />
+            <Field value={ownGet(tagsRaw, q.id) !== undefined ? ownGet(tagsRaw, q.id) : (q.tags || []).join(", ")} onChange={(v) => { setTagsRaw({ ...tagsRaw, [q.id]: v }); setQ(qi, { tags: splitTags(v) }); }} placeholder="태그 (선택, 쉼표로) 예: 이온, 화학 반응식" maxLength={120} style={{ marginTop: 8, fontSize: 13.5, padding: "9px 11px" }} ariaLabel={`${qi + 1}번 태그`} />
           </Card>
           </div>
         ))}
@@ -3799,7 +3840,7 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
   /* 제한 시간: 0.5초마다 남은 시간을 계산하고 0이 되면 한 번만 자동 제출 */
   const submitRef = useRef(onSubmit); submitRef.current = onSubmit;
   const limitSec = (run.timeLimit || 0) * 60;
-  const calcLeft = () => Math.max(0, limitSec - Math.floor((Date.now() - run.startedAt) / 1000));
+  const calcLeft = () => Math.min(limitSec, Math.max(0, limitSec - Math.floor((Date.now() - run.startedAt) / 1000)));   // 기기 시계를 뒤로 돌려도 제한 시간보다 길어지지 않게
   const [left, setLeft] = useState(limitSec ? calcLeft() : null);
   useEffect(() => {
     if (!limitSec) return;
@@ -3807,7 +3848,7 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
     const id = setInterval(() => { const l = calcLeft(); setLeft(l); if (l <= 0 && !fired) { fired = true; clearInterval(id); submitRef.current(); } }, 500);
     return () => clearInterval(id);
   }, [run]);
-  const answered = run.questions.filter((q) => ((q.type || "mc") === "mc" ? (picked[q.id] || []).length : ((typed || {})[q.id] || "").trim())).length;
+  const answered = run.questions.filter((q) => ((q.type || "mc") === "mc" ? (ownGet(picked, q.id) || []).length : (ownGet(typed, q.id) || "").trim())).length;
   const unanswered = run.questions.length - answered;
 
   const submit = () => (unanswered > 0 ? setConfirm(true) : onSubmit());
@@ -3863,10 +3904,10 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
           {run.desc && <div className="pp-box">{run.desc}</div>}
           <div className="pp-cols">
             {run.questions.map((q, qi) => {
-              const mine = picked[q.id] || [], type = q.type || "mc";
+              const mine = ownGet(picked, q.id) || [], type = q.type || "mc";
               const opts = type === "mc" ? q.options || [] : [];
               const showPas = !!q.passage && (qi === 0 || run.questions[qi - 1].passage !== q.passage);
-              const done = type === "mc" ? mine.length > 0 : !!((typed || {})[q.id] || "").trim();
+              const done = type === "mc" ? mine.length > 0 : !!(ownGet(typed, q.id) || "").trim();
               const sp = splitQ(branchText(q.text, nums[qi]));
               return (
                 <div key={q.id} className={"em-pq take" + (done ? " done" : "")}>
@@ -3887,8 +3928,8 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
                       ))}
                     </div>
                   )}
-                  {type === "short" && <input className="pq-ans" value={(typed || {})[q.id] || ""} onChange={(e) => setTyped((t) => ({ ...(t || {}), [q.id]: e.target.value }))} maxLength={200} placeholder="답:" aria-label={`${nums[qi]}번 답`} />}
-                  {type === "essay" && <textarea className="pq-ans" value={(typed || {})[q.id] || ""} onChange={(e) => setTyped((t) => ({ ...(t || {}), [q.id]: e.target.value }))} maxLength={2000} placeholder="답을 문장으로 적어 주세요" aria-label={`${nums[qi]}번 답`} />}
+                  {type === "short" && <input className="pq-ans" value={ownGet(typed, q.id) || ""} onChange={(e) => setTyped((t) => ({ ...(t || {}), [q.id]: e.target.value }))} maxLength={200} placeholder="답:" aria-label={`${nums[qi]}번 답`} />}
+                  {type === "essay" && <textarea className="pq-ans" value={ownGet(typed, q.id) || ""} onChange={(e) => setTyped((t) => ({ ...(t || {}), [q.id]: e.target.value }))} maxLength={2000} placeholder="답을 문장으로 적어 주세요" aria-label={`${nums[qi]}번 답`} />}
                 </div>
               );
             })}
@@ -3897,7 +3938,7 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
       ) : (
       <div style={{ display: "grid", gap: 12 }}>
         {run.questions.map((q, qi) => {
-          const mine = picked[q.id] || [];
+          const mine = ownGet(picked, q.id) || [];
           const prev = run.questions[qi - 1];
           return (
             <React.Fragment key={q.id}>
@@ -3906,7 +3947,7 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}><span style={{ fontSize: 14.5, fontWeight: 700, color: C.accent }}>{nums[qi]}번</span><SrcPill src={q.src} /></div>
               <QCardText text={branchText(q.text, nums[qi])} svg={q.svg} suffix={q.type && q.type !== "mc" && <span style={{ fontSize: 13, color: C.sub, fontWeight: 600 }}> · {QTYPE_KO[q.type]}</span>} />
               {(q.type || "mc") !== "mc" && (
-                <Field value={(typed || {})[q.id] || ""} onChange={(v) => setTyped((t) => ({ ...(t || {}), [q.id]: v }))} placeholder={q.type === "essay" ? "답을 문장으로 적어 주세요" : "답을 적어 주세요"} multiline={q.type === "essay"} rows={q.type === "essay" ? 5 : 2} maxLength={q.type === "essay" ? 2000 : 200} ariaLabel={`${nums[qi]}번 답`} />
+                <Field value={ownGet(typed, q.id) || ""} onChange={(v) => setTyped((t) => ({ ...(t || {}), [q.id]: v }))} placeholder={q.type === "essay" ? "답을 문장으로 적어 주세요" : "답을 적어 주세요"} multiline={q.type === "essay"} rows={q.type === "essay" ? 5 : 2} maxLength={q.type === "essay" ? 2000 : 200} ariaLabel={`${nums[qi]}번 답`} />
               )}
               {(q.type || "mc") === "mc" && <div style={{ display: "grid", gap: 7 }} role="group" aria-label={`${nums[qi]}번 보기`}>
                 {q.options.map((o, oi) => {
@@ -3965,7 +4006,7 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
   const [showAll, setShowAll] = useState(false);
   const [explOpen, setExplOpen] = useState({});
   const [allExpl, setAllExpl] = useState(false);
-  const isOpen = (id) => (explOpen[id] !== undefined ? explOpen[id] : allExpl);
+  const isOpen = (id) => (ownGet(explOpen, id) !== undefined ? ownGet(explOpen, id) : allExpl);
   const pendingN = result.rows.filter((r) => r.pending).length;   // 서술형: 선생님 채점 대기 — 오답도 점수 분모도 아니다
   const wrong = result.rows.filter((r) => !r.ok && !r.pending);
   const past = run.past || null;
@@ -4040,7 +4081,7 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
             <Card style={{ padding: 16, borderColor: ok ? C.line : C.badSoft }}>
               <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
                 <span style={{ fontSize: 14.5, fontWeight: 700, color: C.accent }}>{rnums[qi]}번</span>
-                <Badge tone={pending || (g === "p" && !hm) ? "warn" : ok ? "good" : "bad"}>{pending ? (g === "w" ? "AI 채점 중…" : q.type === "essay" ? "채점 대기 (서술형)" : "채점 대기") : g === "p" && !hm ? "부분 (0점)" : ok ? "정답" : "오답"}</Badge>
+                <Badge tone={pending || (g === "p" && !hm) ? "warn" : ok ? "good" : "bad"}>{pending ? (g === "w" ? (result.aiLate ? "채점 늦어짐" : "AI 채점 중…") : q.type === "essay" ? "채점 대기 (서술형)" : "채점 대기") : g === "p" && !hm ? "부분 (0점)" : ok ? "정답" : "오답"}</Badge>
                 {!hm && (g === "o" || g === "p" || g === "x") && <Badge>AI 채점</Badge>}
                 {hm && <Badge>선생님 채점</Badge>}
                 {textQ && <Badge>{QTYPE_KO[q.type]}</Badge>}
@@ -4048,6 +4089,7 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
                 <SrcPill src={q.src} />
               </div>
               <QCardText text={branchText(q.text, rnums[qi])} svg={q.svg} />
+              {pending && g === "w" && result.aiLate && <p style={{ fontSize: 13.5, color: C.sub, margin: "0 0 8px", lineHeight: 1.5 }}>채점이 늦어지고 있어요. 잠시 뒤 지난 결과에서 확인해 주세요.</p>}{/* 폴링 1분이 끝나도 남은 AI 채점(뱃지는 줄바꿈이 안 돼 짧게) */}
               {!hm && why && (g === "o" || g === "p" || g === "x" || g === "n") && <p style={{ fontSize: 13.5, color: C.sub, margin: "0 0 8px", lineHeight: 1.5 }}>{g === "n" ? why : `AI 채점 이유: ${why}`}{g !== "n" && loggedIn && run.code && !readOnly ? " · 이상하면 아래 '신고'에서 4번(채점 결과가 이상해요)" : ""}</p>}
               {textQ && (
                 <div style={{ display: "grid", gap: 8, marginBottom: 6 }}>
@@ -4083,7 +4125,7 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
               {(q.explain && !isOpen(q.id) || loggedIn && run.code && !readOnly) && (
                 <div style={{ marginTop: 10, display: "flex", gap: 14, flexWrap: "wrap" }}>
                   {q.explain && !isOpen(q.id) && <TextBtn onClick={() => setExplOpen({ ...explOpen, [q.id]: true })} style={{ padding: 0, fontSize: 14 }}>해설 보기</TextBtn>}
-                  {loggedIn && run.code && !readOnly && <TextBtn tone="sub" onClick={() => report(q.id)} disabled={!!reported[q.id]} style={{ padding: 0, fontSize: 13 }}>{reported[q.id] ? "신고함" : "문항 신고"}</TextBtn>}
+                  {loggedIn && run.code && !readOnly && <TextBtn tone="sub" onClick={() => report(q.id)} disabled={!!ownGet(reported, q.id)} style={{ padding: 0, fontSize: 13 }}>{ownGet(reported, q.id) ? "신고함" : "문항 신고"}</TextBtn>}
                 </div>
               )}
               {q.explain && isOpen(q.id) && (
@@ -5144,7 +5186,7 @@ function SubmitGrid({ exams, students, flash }) {
       ? list.map((e) => ({ ok: true, forCode: many.forCodes[e.code] || [] }))
       : await Promise.all(list.map((e) => remote().assignList(e.code)));
     setBusy(false);
-    const cols = [], rows = {};
+    const cols = [], rows = Object.create(null);   // 학생 아이디가 키
     got.forEach((r, i) => {
       if (!r || !r.ok) return;
       const fc = r.forCode || [];
@@ -5241,7 +5283,7 @@ function WrongRemakeModal({ items, studentId, user, onClose, onPractice, onSave,
     setPick(it); setSrc(ex); setSel(s0);
   };
   useEffect(() => { if (autoOpen && exams.length === 1) open(exams[0]); }, []);   // 결과 화면에서 연 경우: 그 시험지로 바로
-  const chosen = src ? src.questions.filter((q) => sel[q.id]) : [];
+  const chosen = src ? src.questions.filter((q) => ownGet(sel, q.id)) : [];
   const vnums = src ? qNums(src.questions) : [];
   const build = async () => {
     /* 공용 보기를 쓰는 옛 시험지도 문항마다 보기를 갖게 한 뒤 바꾼다 */
@@ -5299,7 +5341,7 @@ function WrongRemakeModal({ items, studentId, user, onClose, onPractice, onSave,
             {src.questions.map((q, qi) => {
               const d = detailMap(pick).get(String(q.id));
               return (
-                <CheckRow key={q.id} on={!!sel[q.id]} onToggle={() => setSel((m) => ({ ...m, [q.id]: !m[q.id] }))}>
+                <CheckRow key={q.id} on={!!ownGet(sel, q.id)} onToggle={() => setSel((m) => ({ ...m, [q.id]: !ownGet(m, q.id) }))}>
                   <span style={{ display: "flex", gap: 8, alignItems: "center", minWidth: 0 }}>
                     <b style={{ flex: "0 0 auto" }}>{vnums[qi]}번</b>
                     <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 14 }}>{String(branchText(q.text, vnums[qi]) || "").replace(/\s+/g, " ")}</span>
@@ -5346,7 +5388,7 @@ function useSubjectFilter(detail, keepAll, own) {
   const rowsP = v.allItems.filter((it) => inP(it.at)), notesP = v.allNotes.filter((n) => inP(n.at));
   const incI = keepAll ? rowsP : rowsP.filter((it) => !v.offItem(it)), incN = keepAll ? notesP : notesP.filter((n) => !v.offNote(n));
   const famCnt = {}, subCnt = {};
-  const tally = (k) => { const f = subjFamily(k); famCnt[f] = (famCnt[f] || 0) + 1; const m = (subCnt[f] = subCnt[f] || {}); m[k] = (m[k] || 0) + 1; };
+  const tally = (k) => { const f = subjFamily(k); famCnt[f] = (famCnt[f] || 0) + 1; const m = (subCnt[f] = subCnt[f] || Object.create(null)); m[k] = (m[k] || 0) + 1; };
   incI.forEach((it) => tally(subOf(it))); incN.forEach((n) => tally(subjKeyOf(n.subject)));
   const [f0, s0] = String(subj).split("|");
   const fam = f0 !== "all" && famCnt[f0] ? f0 : "all";
@@ -5401,9 +5443,9 @@ function useSubjectFilter(detail, keepAll, own) {
   const dropJunk = own ? () => { if (!junkIds.length) return own.flash("뺄 0초·다시 풀기 기록이 없어요."); apply(() => remote().repSelSet(junkIds.slice(0, 200), [], false), (r) => `${r.changed || 0}건을 리포트에서 뺐어요. ${STALE_TIP}`); } : null;
   /* 과목 없는 시험지 줄에 붙일 과목 고르기(제목으로 추천, 확정은 본인) */
   const subjCell = own ? (it) => {
-    const orig = ((detail && detail.quizzes) || {})[it.code] || {};
+    const orig = ownGet(detail && detail.quizzes, it.code) || {};
     if (String(orig.subject || "").trim() && subjKeyOf(orig.subject) !== "기타") return null;
-    const cur = (sel.s || {})[it.code] || "", guess = subjGuess(it.title || orig.title);
+    const cur = ownGet(sel.s, it.code) || "", guess = subjGuess(it.title || orig.title);
     return (
       <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
         <select aria-label={`${it.title || it.code} 과목 붙이기`} value={cur} disabled={selBusy} onChange={(e) => setQuizSubj(it.code, e.target.value)}
@@ -5711,17 +5753,35 @@ function ExamMaker() {
     setExams(list);
     return true;
   };
+  /* '최근 푼 시험지'·이름은 계정별 키(recent:<id>, name:<id>) — 공용 PC 에서 다음 계정에 앞 사람 기록이 보이지 않게 */
+  const loadMine = async (uid0, accName) => {
+    const k = String(uid0 || "");
+    const [rawRecent, rawName] = await Promise.all([store.get("recent:" + k), store.get("name:" + k)]);
+    let list = [];
+    try { list = rawRecent ? JSON.parse(rawRecent) : []; } catch (e) {}
+    setRecent(Array.isArray(list) ? list.filter((r) => r && typeof r.code === "string") : []);
+    setName(accName || rawName || "");
+  };
   const afterLogin = async (u) => {
     setNeedSetup(false);
     setUser(u);
-    if (u.name) setName(u.name);
+    await loadMine(u.id, u.name);
     await loadServerExams(u);
     await flushQueue(u.id);   // 옛 항목을 먼저 보내고 나서 방금 결과를 보낸다(같은 결과 이중 전송 방지)
-    /* 로그인이 풀려 못 보낸 결과가 있으면 결과 화면으로 돌아가 이어서 보낸다 */
-    if (pendingRef.current && run && result) { setScreen("result"); sendResult(pendingRef.current); return; }
+    /* 로그인이 풀려 못 보낸 결과가 있으면 — 같은 계정일 때만 — 결과 화면으로 돌아가 이어서 보낸다. 다른 계정이면 버린다(기기 큐에 남은 것도 그 계정만 보냄) */
+    const p = pendingRef.current;
+    if (p && p.uid === u.id && p.view) { setRun(p.view.run); setResult(p.view.result); setSaveState(null); setScreen("result"); sendResult(p); return; }
+    pendingRef.current = null;
     setScreen("home");
   };
-  const clearSession = () => { authSet(null); setUser(null); setExams([]); setAcctOpen(false); homeCache = null; };
+  /* 로그아웃·세션 만료: 앞 사용자의 응시·결과·편집 상태도 비운다(뒤로 가기로 다음 사람이 보지 않게). 못 보낸 결과는 pendingRef 에 화면째 남아 같은 계정이 다시 들어올 때만 되살림 */
+  const clearSession = () => {
+    authSet(null); setUser(null); setExams([]); setAcctOpen(false); homeCache = null;
+    gradePoll.current++;
+    setRun(null); setResult(null); setResultId(null); setSaveState(null); setPicked({}); setTyped({});
+    setDraft(null); setSavedSnap(null); setPrintSrc(null); setExportText(null); setRemakeItems(null);
+    setRecent([]); setName("");
+  };
   const logoutNow = async () => {
     await remote().logout();
     clearSession(); setScreen("home"); pendingRef.current = null;
@@ -5737,20 +5797,14 @@ function ExamMaker() {
   /* 초기 로드 */
   useEffect(() => {
     (async () => {
-      const [rawExams, rawRecent, rawName] = await Promise.all([store.get("exams"), store.get("recent"), store.get("name")]);
+      const rawExams = await store.get("exams");
       try {
         const list = rawExams ? JSON.parse(rawExams) : [];
         setExams(Array.isArray(list) ? list.map(normalizeExam) : []);
       } catch (e) {
         setExams([]);
       }
-      try {
-        const list = rawRecent ? JSON.parse(rawRecent) : [];
-        setRecent(Array.isArray(list) ? list : []);
-      } catch (e) {
-        setRecent([]);
-      }
-      if (rawName) setName(rawName);
+      store.del("recent"); store.del("name");   // 옛 공용 키(계정 구분 없음)는 읽지 않고 지운다
       /* 계정 확인: 저장된 토큰이 살아 있으면 자동 로그인, 아니면 로그인 화면(관리자가 없으면 설정 화면) */
       if (remote().kind === "server") {
         /* HEO Works(heoworks.pages.dev)에서 열었으면 주소의 일회용 코드(#sso=…)로 로그인. 코드는 바로 주소에서 지운다 */
@@ -5763,16 +5817,22 @@ function ExamMaker() {
         }
         const a = authGet();
         const meR = a && a.token ? await remote().me() : { ok: false };
-        if (meR.ok) {
-          authSet({ token: a.token, user: meR.user }); setUser(meR.user); if (meR.user.name) setName(meR.user.name); await loadServerExams(); flushQueue(meR.user.id);
+        /* 서버가 토큰을 거절(bad_token)했을 때만 로그인을 지운다. 네트워크·서버 오류면 저장된 로그인 그대로 들어가고 안내만 */
+        const offline = !meR.ok && a && a.token && meR.error !== "bad_token" && a.user && typeof a.user === "object" && a.user.id;
+        const u0 = meR.ok ? meR.user : offline ? a.user : null;
+        if (u0) {
+          if (meR.ok) authSet({ token: a.token, user: meR.user });
+          else flash("서버에 연결하지 못했어요. 잠시 뒤 새로고침해 주세요.");
+          setUser(u0); await loadMine(u0.id, u0.name); await loadServerExams(); flushQueue(u0.id);
           const h = (INITIAL_HASH.match(/^#\/(\w+)/) || [])[1];
           const pid = (INITIAL_HASH.match(/^#\/result\/(\d+)$/) || [])[1];
-          if (pid) { setScreen("myresults"); openPastRef.current(pid, meR.user); }   // 새로고침: 지난 결과 화면을 다시(그 아래는 분석 리포트)
+          if (pid) { setScreen("myresults"); openPastRef.current(pid, u0); }   // 새로고침: 지난 결과 화면을 다시(그 아래는 분석 리포트)
           else if (RESTORE_SCREENS.includes(h)) setScreen(h);
         }
-        else { authSet(null); const pg = await remote().ping(); setNeedSetup(!!(pg && pg.setup)); }
+        else { if (!a || !a.token || meR.error === "bad_token") authSet(null); const pg = await remote().ping(); setNeedSetup(!!(pg && pg.setup)); }
       } else {
         setUser({ id: "local", role: "admin", name: "로컬" });
+        await loadMine("local", "");
       }
       setReady(true);
     })();
@@ -5977,6 +6037,7 @@ function ExamMaker() {
   };
   const genQueued = (job) => {
     if (job) { jobsRef.current = [job, ...jobsRef.current.filter((j) => j.id !== job.id)]; setJobs(jobsRef.current); }
+    setDraft(null); setSavedSnap(null);   // 발주한 시험지는 서버가 문항을 넣으므로 옛 초안을 들고 있지 않는다
     setScreen("list");
     flash("Claude에게 요청했어요. 이 시험지에 '생성 중'이 보이고, 끝나면 알려 드려요.");
   };
@@ -6023,7 +6084,8 @@ function ExamMaker() {
       return null;
     }
     const next = { ...d, code: r.code, ownerKey: r.key || d.ownerKey, sharedHash: hashOf(d), sharedAt: payload.sharedAt, updatedAt: Date.now() };
-    setDraft(next);
+    setDraft((cur) => (cur && cur.id === next.id ? { ...cur, code: next.code, ownerKey: next.ownerKey, sharedHash: next.sharedHash, sharedAt: next.sharedAt } : cur));   // 서버 왕복 사이에 고친 내용은 두고 공유로 바뀐 칸만
+
     await persist(upsert(exams, next));
     setSavedSnap(snapOf(next));
     setBusy(false);
@@ -6106,7 +6168,7 @@ function ExamMaker() {
   const takeKey = (code) => `take:${(user && user.id) || ""}:${code}`;
   useEffect(() => {
     if (screen !== "take" || !run || run.partial || run.preview) return;
-    const perm = {}; run.questions.forEach((q) => { if (q.perm) perm[q.id] = q.perm; });
+    const perm = Object.create(null); run.questions.forEach((q) => { if (q.perm) perm[q.id] = q.perm; });
     const t = setTimeout(() => { if (!submittingRef.current) store.set(takeKey(run.code), JSON.stringify({ at: run.startedAt, sig: takeSig(run.src), sp: run.sharedPerm, perm, order: run.questions.map((q) => q.id), picked, typed, paper: !!run.paper })); }, 300);
     return () => clearTimeout(t);
   }, [screen, run, picked, typed]);
@@ -6120,7 +6182,7 @@ function ExamMaker() {
 
   const togglePick = (qid, oi) =>
     setPicked((p) => {
-      const cur = p[qid] || [];
+      const cur = ownGet(p, qid) || [];
       const next = cur.includes(oi) ? cur.filter((x) => x !== oi) : [...cur, oi].sort((a, b) => a - b);
       return { ...p, [qid]: next };
     });
@@ -6164,6 +6226,7 @@ function ExamMaker() {
       if (gradePoll.current !== my) return;
       if (r && r.ok) { cur = r.grade; applyGrade(cur); }
     }
+    if (gradePoll.current === my && cur && cur.ai > 0) setResult((r) => (r ? { ...r, aiLate: true } : r));   // 1분 안에 안 끝남: '채점 중' 대신 늦어진다는 안내로
   };
   const sendResult = async (p) => {
     if (!p) return;
@@ -6176,8 +6239,8 @@ function ExamMaker() {
       else if (sr.dup && sr.id) { const r = await remote().resultAi(String(sr.id)).catch(() => null); if (r && r.ok) { applyGrade(r.grade); if (r.grade.ai > 0) pollGrade(String(sr.id), r.grade); } }
       return;
     }
-    pendingRef.current = p;
-    if (p.id && user && RETRY_ERRORS.includes((sr && sr.error) || "network")) await queueAdd({ ...p, uid: user.id });
+    pendingRef.current = p;   // p.uid = 푼 계정, p.view = 결과 화면(세션이 끊겨 화면을 비워도 같은 계정이 다시 들어오면 되살림)
+    if (p.id && user && RETRY_ERRORS.includes((sr && sr.error) || "network")) await queueAdd({ code: p.code, entry: p.entry, id: p.id, uid: p.uid || user.id });
     setSaveState({ error: (sr && sr.error) || "network", msg: errMsg(sr) });
     if (sr && sr.error === "bad_token") { authSet(null); clearSession(); flash("로그인이 풀렸습니다. 다시 로그인하면 결과를 이어서 보냅니다."); }   // 로그인 화면으로(결과는 보존)
   };
@@ -6188,8 +6251,8 @@ function ExamMaker() {
     const aiGrade = !run.partial && !run.preview && remote().kind === "server" && !!user;   // 서버가 AI 로 매기는 풀이(기록이 남는 것)
     gradePoll.current++;   // 이전 결과의 다시 묻기를 멈춤
     const rows = run.questions.map((q) => {
-      const mine = picked[q.id] || [];
-      const t = String((typed || {})[q.id] || "").trim();
+      const mine = ownGet(picked, q.id) || [];
+      const t = String(ownGet(typed, q.id) || "").trim();
       if (q.type === "short") { const acc = String(q.answerText || "").split("|").map(normAns).filter(Boolean); const ok = !!t && acc.includes(normAns(t)); return aiGrade && !ok && t && acc.length ? { q, mine: [], typed: t, ok: false, pending: true, g: "w" } : { q, mine: [], typed: t, ok }; }
       if (q.type === "essay") return aiGrade && t && String(q.answerText || "").trim() ? { q, mine: [], typed: t, ok: false, pending: true, g: "w" } : !t ? { q, mine: [], typed: t, ok: false } : { q, mine: [], typed: t, ok: false, pending: true };   // 빈 답은 틀림, 모범 답안이 없으면 선생님 채점
       return { q, mine, ok: mine.length > 0 && sameSet(mine, q.answers) };
@@ -6212,8 +6275,9 @@ function ExamMaker() {
     /* 최근 목록 + 이름 기억 (내 저장소) */
     const nextRecent = [{ code: run.code, title: run.title, owner: run.owner || "", subject: run.subject || "", score, total, at: Date.now() }, ...recent.filter((r) => r.code !== run.code)].slice(0, 8);
     setRecent(nextRecent);
-    store.set("recent", JSON.stringify(nextRecent));
-    if (trimmed) store.set("name", trimmed);
+    const mk = String((user && user.id) || "");   // 계정별 키(loadMine 과 같게)
+    store.set("recent:" + mk, JSON.stringify(nextRecent));
+    if (trimmed) store.set("name:" + mk, trimmed);
     /* 출제자에게 결과 전달. 고른 보기(m)는 섞기 전 원본 번호로 되돌려 보내고 v:2 로 표시한다 */
     const toOrig = (q, arr) => arr.map((i) => (q.perm && q.perm[i] != null ? q.perm[i] : i)).sort((a, b) => a - b);
     const srcQ = new Map(((run.src && run.src.questions) || []).map((q) => [String(q.id), q]));
@@ -6223,7 +6287,7 @@ function ExamMaker() {
     const entry = { v: 2, name: trimmed, score, total: Math.max(1, rows.length - essN), pending: essN, sec: Math.round(sec), ...(paper ? { paper: 1 } : {}), detail: rows.map((r) => ({ q: r.q.id, m: toOrig(r.q, r.mine), ok: r.ok, ...(r.typed !== undefined ? { t: r.typed.slice(0, 500) } : {}), ...(r.q.type === "essay" ? { p: true } : {}), ...sigOf(r.q) })) };
     const id = Date.now();
     entry.cid = String(id);
-    await sendResult({ code: run.code, entry, id });
+    await sendResult({ code: run.code, entry, id, uid: user ? user.id : "", view: { run, result: { rows, score, total, pending: pendingN, sec, paper } } });
     store.del(takeKey(run.code));   // 제출 중 늦게 돈 임시 저장 타이머가 남긴 것까지 지운다
     } finally { submittingRef.current = false; }
   };
@@ -6481,4 +6545,26 @@ function ExamMaker() {
   );
 }
 
-ReactDOM.createRoot(document.getElementById("root")).render(<ExamMaker />);
+/* 그리기 중 예외가 나도 흰 화면 대신 안내(이상한 자료 하나로 화면 전체가 죽지 않게) */
+class ErrorBoundary extends React.Component {
+  constructor(p) { super(p); this.state = { err: null }; }
+  static getDerivedStateFromError(err) { return { err }; }
+  componentDidCatch(err) { try { console.warn("화면 오류", err); } catch (e) {} }
+  render() {
+    if (!this.state.err) return this.props.children;
+    const reload = (home) => { try { if (home) history.replaceState(null, "", location.pathname + location.search + "#/home"); } catch (e) {} location.reload(); };
+    return (
+      <div style={{ minHeight: "100vh", background: C.bg, fontFamily: FONT, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+        <Card style={{ maxWidth: 420, width: "100%", textAlign: "center" }}>
+          <p style={{ fontSize: 17, fontWeight: 800, margin: "4px 0 8px", color: C.ink }}>문제가 생겼어요</p>
+          <p style={{ fontSize: 14.5, color: C.sub, lineHeight: 1.6, margin: "0 0 16px" }}>새로고침하면 대부분 해결돼요. 계속되면 관리자에게 문의해 주세요.</p>
+          <div style={{ display: "grid", gap: 8 }}>
+            <Btn onClick={() => reload(false)}>새로고침</Btn>
+            <Btn kind="ghost" onClick={() => reload(true)}>홈으로</Btn>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<ErrorBoundary><ExamMaker /></ErrorBoundary>);
