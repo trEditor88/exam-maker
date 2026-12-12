@@ -224,6 +224,7 @@ input[aria-label="공유 코드"]::placeholder{font-size:17px;font-weight:500;le
   .em-exam-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;border:none;border-radius:0;border-bottom:1px solid ${C.line};padding:10px 16px;box-shadow:none;background:transparent;}
   .em-exam-item:last-child{border-bottom:none;} .em-exam-item:hover{background:${C.accentSoft};}
   .em-exam-item .em-exam-act{margin-top:0;white-space:nowrap;}
+  .em-exam-item.em-exam-ask .em-exam-act{grid-column:1/-1;white-space:normal;justify-content:flex-end;}   /* 휴지통·발주 취소 확인 문구는 카드 아래 줄로(제목 칸이 찌그러져 겹치던 문제) */
 }
 @media (min-width:1024px){
   .em-only-d{display:block;} .em-only-m{display:none;}
@@ -529,6 +530,7 @@ const ERR = {
   report_limit: "오늘은 문항 신고를 더 할 수 없습니다(하루 20건).",
   timeout: "서버 응답이 너무 늦습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.",
   trashed: "휴지통으로 옮겨진 시험지입니다. 출제자에게 문의하세요.",
+  need_login: "배정된 시험지라 로그인해야 풀 수 있어요.",
   push_off: "서버에 알림(푸시) 설정이 아직 없습니다.",
   bad_id_chars: "아이디는 한글·영문·숫자·밑줄(_)만 쓸 수 있습니다(2~30자).",
   weak_pw: "비밀번호는 4자 이상으로 정해 주세요.",
@@ -2301,6 +2303,10 @@ function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onE
   const autoSoon = useMemo(() => Object.fromEntries(cleanupSoon(cleanup, exams, user && user.id, Date.now()).trash.map((x) => [x.id, x.at])), [cleanup, exams, user]);   // 7일 안 휴지통으로 옮겨질 예정(시험지UI 1-1)
   const [confirmId, setConfirmId] = useState(null);
   const [cancelId, setCancelId] = useState(null);   // '발주 취소' 확인
+  /* '⚠ n일 뒤 휴지통으로' 경고 닫기(2026-12-12 사용자 요청): 이 기기에만 {시험지 id: 그때 예정 시각}. 예정 시각이 바뀌면 다시 보임. 보관과 달리 자동 정리는 그대로 */
+  const hideKey = LS_PREFIX + "hideSoon:" + ((user && user.id) || "");
+  const [hideSoon, setHideSoon] = useState(() => { try { return JSON.parse(localStorage.getItem(hideKey) || "{}") || {}; } catch (e) { return {}; } });
+  const closeSoon = (id, at) => { const n = { ...hideSoon, [id]: at }; const ks = Object.keys(n); ks.slice(0, Math.max(0, ks.length - 300)).forEach((k) => delete n[k]); setHideSoon(n); try { localStorage.setItem(hideKey, JSON.stringify(n)); } catch (e) {} };
   const gens = useMemo(() => Object.fromEntries(exams.map((e) => [e.id, genOf ? genOf(e) : null])), [exams, genOf]);
   const anyBusy = Object.values(gens).some((g) => g && g.st === "busy");
   const [, setTick] = useState(0);   // 생성 중 '지난 시간'을 30초마다 다시 그림
@@ -2335,7 +2341,7 @@ function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onE
             const g = gens[e.id], busy = g && g.st === "busy", lockAll = busy && !e.code;   // 공유 중인 시험지에 더 발주했으면 편집만 막음
             const job = g && g.job;
             return (
-              <div key={e.id} className="em-exam-item">
+              <div key={e.id} className={"em-exam-item" + (confirming || (cancelId === e.id && busy) ? " em-exam-ask" : "")}>
                 <button className="em-btn em-exam-main" onClick={() => onOpen(e.id)} style={{ background: "none", border: "none", padding: 0, textAlign: "left", cursor: "pointer", fontFamily: FONT, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
                     <SubjThumb subject={e.subject} size={40} />
@@ -2347,7 +2353,7 @@ function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onE
                         {busy && <Badge tone="warn"><span className="em-gen-dot" aria-hidden="true" />생성 중 · {since(job.createdAt)}</Badge>}
                         {g && g.st === "fail" && <Badge tone="bad">생성 실패</Badge>}
                         {e.keep && <Badge tone="accent">보관 중</Badge>}
-                        {!e.keep && autoSoon[e.id] && <Badge tone="warn">{`⚠ ${cleanWhen(autoSoon[e.id], Date.now(), "휴지통으로")}`}</Badge>}
+                        {!e.keep && autoSoon[e.id] && hideSoon[e.id] !== autoSoon[e.id] && <Badge tone="warn">{`⚠ ${cleanWhen(autoSoon[e.id], Date.now(), "휴지통으로")}`}</Badge>}
                         {g && g.st === "new" && <Badge tone="good">새로 만들어짐{e.gen && e.gen.n ? ` · ${e.gen.n}문항` : ""}</Badge>}
                       </div>
                       {g && g.st === "fail" && job && job.error && <div style={{ fontSize: 12.5, color: C.bad, marginTop: 3, lineHeight: 1.45 }}>{job.error}</div>}
@@ -2372,6 +2378,7 @@ function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onE
                       {busy && <TextBtn tone="bad" onClick={() => setCancelId(e.id)}>발주 취소</TextBtn>}
                       {g && g.st === "fail" && <TextBtn onClick={() => onGenRetry(job)}>다시 발주</TextBtn>}
                       {g && g.st === "fail" && <TextBtn tone="sub" onClick={() => onGenDismiss(job)}>실패 표시 닫기</TextBtn>}
+                      {!e.keep && autoSoon[e.id] && hideSoon[e.id] !== autoSoon[e.id] && <TextBtn tone="sub" onClick={() => closeSoon(e.id, autoSoon[e.id])} ariaLabel={`${e.title || "제목 없음"} 휴지통 예고 경고 닫기`}>경고 닫기</TextBtn>}
                       {!busy && <TextBtn onClick={() => onOpen(e.id)}>편집</TextBtn>}
                       {!lockAll && <TextBtn onClick={() => onDuplicate(e.id)}>복제</TextBtn>}
                       {canAssign && e.code && <TextBtn onClick={() => setAssign(e)}>배정</TextBtn>}
@@ -4178,8 +4185,9 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
   const loggedIn = useMemo(() => !!(authGet() && authGet().token), []);   // 렌더마다 localStorage 를 읽지 않게
   const multi = run.questions.some((q) => (q.answers || []).length > 1 || q.na > 1);   // na = 정답 뺀 응시용 시험지의 정답 개수
   const nums = qNums(run.questions);
-  /* 인쇄: 출제자 미리 보기·선생님·관리자는 정답·해설 포함, 학생 응시는 정답표·해설 없는 문제지만 */
+  /* 인쇄: 풀기 화면은 누구든 정답·해설 없는 문제지가 기본(2026-12-12 사용자 지시). 선생님·관리자·출제자 미리 보기는 '정답 포함' 버튼을 따로 */
   const printFull = !!run.preview || (user && user.role !== "student");
+  const printQ = { title: run.title, desc: run.desc, subject: run.subject, code: run.code, level: run.level, options: run.options, questions: run.questions };
   /* 제한 시간: 0.5초마다 남은 시간을 계산하고 0이 되면 한 번만 자동 제출 */
   const submitRef = useRef(onSubmit); submitRef.current = onSubmit;
   const limitSec = (run.timeLimit || 0) * 60;
@@ -4207,7 +4215,8 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
       {run.desc && <p style={{ fontSize: 15, color: C.inkMid, lineHeight: 1.6, margin: "0 0 10px", whiteSpace: "pre-wrap" }}>{run.desc}</p>}
       <p style={{ fontSize: 14.5, color: C.sub, margin: "0 0 14px" }}>
         {run.owner ? `${run.owner} 출제 · ` : ""}{run.partial ? "틀린 문제만 다시 풉니다 · " : ""}문제 {run.questions.length}개{run.timeLimit ? ` · 제한 ${run.timeLimit}분` : ""}{multi ? " · 정답이 여러 개인 문제가 있습니다" : ""}{run.preview ? " · 응시 기간 밖(출제자 미리 보기)" : ""}
-        {onPrint && !run.partial && <> · <TextBtn onClick={() => onPrint({ title: run.title, desc: run.desc, subject: run.subject, code: run.code, level: run.level, options: run.options, questions: run.questions }, !printFull)} style={{ padding: "10px 0", margin: "-10px 0", minHeight: 0, fontSize: 14 }}>{printFull ? "인쇄·PDF" : "문제지 인쇄·PDF (정답 없음)"}</TextBtn></>}
+        {onPrint && !run.partial && <> · <TextBtn onClick={() => onPrint(printQ, true)} style={{ padding: "10px 0", margin: "-10px 0", minHeight: 0, fontSize: 14 }}>문제지 인쇄·PDF (정답 없음)</TextBtn></>}
+        {onPrint && !run.partial && printFull && !run.masked && <> · <TextBtn tone="sub" onClick={() => onPrint(printQ, false)} style={{ padding: "10px 0", margin: "-10px 0", minHeight: 0, fontSize: 14 }}>정답 포함 인쇄</TextBtn></>}
         {loggedIn && onManualDone && !run.partial && !run.preview && <> · <TextBtn onClick={() => setManual(true)} style={{ padding: "10px 0", margin: "-10px 0", minHeight: 0, fontSize: 14 }}>결과 직접 입력</TextBtn></>}
       </p>
       {manual && <ManualResultModal run={run} onClose={() => setManual(false)} onDone={(r) => { setManual(false); onManualDone(r); }} />}
@@ -4215,12 +4224,12 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
       {onPaper && !run.partial && !run.preview && !run.timeLimit && (
         <div role="group" aria-label="풀이 방식" style={{ margin: "0 0 8px" }}>
           <Seg value={run.paper ? "paper" : "screen"} onChange={(v) => onPaper(v === "paper")} items={[["screen", "화면으로 풀기"], ["paper", "종이로 풀고 답 입력"]]} />
-          {run.paper && <p style={{ fontSize: 13.5, color: C.sub, margin: "6px 0 0", lineHeight: 1.5 }}>문제지를 인쇄해 풀고, 고른 답을 아래에 입력해 제출하세요. 점수는 그대로 기록되고, 풀이 시간 통계에서는 빠집니다.{onPrint && <> <TextBtn onClick={() => onPrint({ title: run.title, desc: run.desc, subject: run.subject, code: run.code, level: run.level, options: run.options, questions: run.questions }, !printFull)} style={{ padding: 0, minHeight: 0, fontSize: 13.5 }}>문제지 인쇄</TextBtn></>}</p>}
+          {run.paper && <p style={{ fontSize: 13.5, color: C.sub, margin: "6px 0 0", lineHeight: 1.5 }}>문제지를 인쇄해 풀고, 고른 답을 아래에 입력해 제출하세요. 점수는 그대로 기록되고, 풀이 시간 통계에서는 빠집니다.{onPrint && <> <TextBtn onClick={() => onPrint(printQ, true)} style={{ padding: 0, minHeight: 0, fontSize: 13.5 }}>문제지 인쇄</TextBtn></>}</p>}
         </div>
       )}
       <div role="group" aria-label="보기 방식" style={{ margin: "0 0 4px" }}><Seg value={view} onChange={setView} items={[["paper", "문제지"], ["card", "크게 보기"]]} /></div>
 
-      <div style={{ position: "sticky", top: 0, zIndex: 10, background: C.bg, padding: "8px 0 12px" }}>
+      <div style={{ position: "sticky", top: 0, zIndex: 10, background: C.bg, padding: "8px 14px 12px" }}>{/* 좌우 안쪽 여백(답한 수가 오른쪽 끝에 붙던 문제, 2026-12-12) */}
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, color: C.sub, marginBottom: 6 }}>
           <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {left != null && <Badge tone={left < 60 ? "bad" : left < 300 ? "warn" : "accent"}>⏱ {fmtClock(left)}</Badge>}
