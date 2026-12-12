@@ -632,6 +632,8 @@ const sameSet = (a, b) => {
   return a.every((x) => s.has(x));
 };
 
+/* 결과의 채점 대기 문항 수(대기는 점수 분모에서 빠지므로 목록에도 따로 표시, 2026-12-12) */
+const pendN = (it) => (it && Array.isArray(it.detail) ? it.detail.filter((d) => d && d.p).length : 0);
 const fmtDate = (t) => {
   try {
     return new Date(t).toLocaleDateString("ko-KR", { year: "numeric", month: "short", day: "numeric" });
@@ -2550,7 +2552,7 @@ function ResultsModal({ code, ownerKey, onClose, flash, exam }) {
               <div key={r.id} style={{ display: "flex", gap: 10, alignItems: "center", padding: "9px 12px", background: C.lineSoft, borderRadius: 10, fontSize: 14.5 }}>
                 <span style={{ flex: 1, minWidth: 0, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name || "이름 없음"}{r.staff && <> <Badge tone="neutral">{r.staff === "admin" ? "관리자" : "선생님"}</Badge></>}</span>
                 <span style={{ color: C.inkMid, fontWeight: 700 }}>
-                  {r.score}/{r.total}
+                  {r.score}/{r.total}{pendN(r) > 0 && <span style={{ color: C.warn, fontSize: 12.5, fontWeight: 600 }}> · 대기 {pendN(r)}</span>}
                 </span>
                 <span style={{ color: C.sub, fontSize: 13 }}>{r.sec != null || r.paper ? fmtRunTime(r) : ""}</span>
                 <span style={{ color: C.sub, fontSize: 13 }}>{fmtDateTime(r.at)}</span>
@@ -4359,7 +4361,8 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
   const [explOpen, setExplOpen] = useState({});
   const [allExpl, setAllExpl] = useState(false);
   const isOpen = (id) => (ownGet(explOpen, id) !== undefined ? ownGet(explOpen, id) : allExpl);
-  const pendingN = result.rows.filter((r) => r.pending).length;   // 서술형: 선생님 채점 대기 — 오답도 점수 분모도 아니다
+  const pendingN = result.rows.filter((r) => r.pending).length;
+  const aiBusyN = result.rows.filter((r) => r.pending && r.g === "w").length, aiBusy = aiBusyN > 0 && !result.aiLate && !result.keyWait && !(saveState && saveState !== "ok" && saveState !== "saving");   // 저장 실패면 점수+배너(채점 중 거짓 문구 안 남김)   // 서술형: 선생님 채점 대기 — 오답도 점수 분모도 아니다
   const wrong = result.rows.filter((r) => !r.ok && !r.pending);
   const past = run.past || null;
   const scoreOnly = !!(past && past.scoreOnly);
@@ -4368,7 +4371,7 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
   const rows = showAll || wrong.length === 0 ? result.rows : wrong;
   const rnums = qNums(result.rows.map((r) => r.q));
   const pct = result.total ? Math.round((result.score / result.total) * 100) : 0;
-  const msg = !result.total ? "서술형만 있는 시험지입니다. 선생님이 채점하면 분석 리포트에서 볼 수 있어요." : pct === 100 ? "모두 맞혔습니다. 완벽해요!" : pct >= 80 ? "잘했어요. 조금만 더 다듬으면 만점입니다." : pct >= 50 ? "절반 이상 맞혔어요. 틀린 문제를 한 번 더 봐요." : "아직 익숙하지 않네요. 해설을 보고 다시 도전해요.";
+  const msg = !result.total ? "서술형만 있는 시험지입니다. 선생님이 채점하면 분석 리포트에서 볼 수 있어요." : pct === 100 ? (pendingN ? "채점한 문제는 모두 맞혔어요. 대기 문항은 채점이 끝나면 점수에 들어가요." : "모두 맞혔습니다. 완벽해요!") : pct >= 80 ? "잘했어요. 조금만 더 다듬으면 만점입니다." : pct >= 50 ? "절반 이상 맞혔어요. 틀린 문제를 한 번 더 봐요." : "아직 익숙하지 않네요. 해설을 보고 다시 도전해요.";
   const saveFail = saveState && saveState !== "ok" && saveState !== "saving";
   const tone = !result.total ? C.sub : pct >= 80 ? C.good : pct >= 50 ? C.accent : C.warn;   // 점수 구간 색
 
@@ -4418,17 +4421,27 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
           {run.title}
           {run.partial ? " · 틀린 문제만" : ""}
         </div>
-        <div style={{ fontSize: 46, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.1, color: tone }}>
-          {result.score}
-          <span style={{ color: C.sub, fontSize: 26, fontWeight: 700 }}> / {result.total}</span>
-        </div>
-        <div style={{ fontSize: 15.5, color: C.sub, marginTop: 8 }}>
-          {pct}점 · 틀린 문제 {wrongN}개{pendingN ? ` · 채점 대기 ${pendingN}문항` : ""} · {result.paper ? "종이 풀이" : fmtSec(result.sec)}
-        </div>
-        <div style={{ marginTop: 12 }}>
-          <ProgressBar value={result.score} max={result.total} />
-        </div>
-        <p style={{ fontSize: 15.5, fontWeight: 600, color: C.ink, margin: "14px 0 0", lineHeight: 1.6 }}>{msg}</p>
+        {aiBusy ? (   /* AI 채점이 끝날 때까지 점수를 보이지 않음(대기 문항이 분모에서 빠져 만점처럼 보이던 문제, 2026-12-12 사용자 결정) */
+          <>
+            <div role="status" style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.2, color: C.inkMid }}><span className="em-gen-dot" aria-hidden="true" />AI가 채점하는 중</div>
+            <div style={{ fontSize: 15, color: C.sub, marginTop: 8, lineHeight: 1.55 }}>주관식·서술형 {aiBusyN}문항을 채점하고 있어요. 끝나면 점수가 나와요(보통 1분 안).</div>
+          </>
+        ) : (
+          <>
+            <div style={{ fontSize: 46, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.1, color: tone }}>
+              {result.score}
+              <span style={{ color: C.sub, fontSize: 26, fontWeight: 700 }}> / {result.total}</span>
+            </div>
+            <div style={{ fontSize: 15.5, color: C.sub, marginTop: 8 }}>
+              {pct}점 · 틀린 문제 {wrongN}개 · {result.paper ? "종이 풀이" : fmtSec(result.sec)}
+            </div>
+            {pendingN > 0 && <div style={{ marginTop: 10 }}><Badge tone="warn">{`채점 대기 ${pendingN}문항 · 아직 점수에 들어가지 않았어요`}</Badge></div>}
+            <div style={{ marginTop: 12 }}>
+              <ProgressBar value={result.score} max={result.total} />
+            </div>
+            <p style={{ fontSize: 15.5, fontWeight: 600, color: C.ink, margin: "14px 0 0", lineHeight: 1.6 }}>{msg}</p>
+          </>
+        )}
       </Card>
 
       {!scoreOnly && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
@@ -5391,7 +5404,7 @@ function AdminScreen({ onBack, toast, flash, lite, user, onOpenExam, onCopyExam 
                     <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{fmtDate(it.at)}</td>
                     <td style={{ padding: "6px 8px" }}>{it.name}{it.userId ? "" : <span style={{ color: C.sub }}> (비회원)</span>}</td>
                     <td className="em-wrap" style={{ padding: "6px 8px" }}>{it.title || it.code}</td>
-                    <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{it.score}/{it.total}</td>
+                    <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{it.score}/{it.total}{pendN(it) > 0 && <span style={{ color: C.warn, fontSize: 12.5 }}> · 대기 {pendN(it)}</span>}</td>
                     <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{liteCan("liteResults") && <><TextBtn onClick={() => setEditRes(it)} style={{ fontSize: 13 }}>수정</TextBtn><TextBtn tone="sub" onClick={() => delResult(it)} style={{ fontSize: 13 }}>삭제</TextBtn></>}</td>
                   </tr>
                 ))}</tbody>
@@ -5724,7 +5737,7 @@ function WrongRemakeModal({ items, studentId, user, onClose, onPractice, onSave,
               <button key={it.code} className="em-btn em-row" disabled={busy} onClick={() => open(it)}
                 style={{ display: "flex", alignItems: "center", gap: 10, textAlign: "left", background: C.card, border: `1px solid ${C.line}`, borderRadius: 12, padding: "11px 14px", cursor: "pointer", fontFamily: FONT, minHeight: 44 }}>
                 <span style={{ flex: 1, minWidth: 0, fontWeight: 700, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.title || it.code}</span>
-                <span style={{ fontSize: 13, color: C.sub, whiteSpace: "nowrap" }}>{fmtDate(it.at)} · {it.score}/{it.total}</span>
+                <span style={{ fontSize: 13, color: C.sub, whiteSpace: "nowrap" }}>{fmtDate(it.at)} · {it.score}/{it.total}{pendN(it) > 0 ? ` · 대기 ${pendN(it)}` : ""}</span>
                 <Badge tone={it.wrong ? "bad" : "good"}>{it.wrong ? `틀림 ${it.wrong}` : "다 맞음"}</Badge>
               </button>
             ))}
