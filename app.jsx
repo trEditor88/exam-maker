@@ -168,7 +168,7 @@ body.em-has-nav .em-page{padding-bottom:104px !important;}
 .pq-menu{position:absolute;top:40px;right:4px;z-index:25;background:#fff;color:#1D1D1F;border:1px solid #D5D5DA;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.16);padding:6px;min-width:180px;display:grid;}
 .pq-menu button{text-align:left;font:inherit;font-size:14.5px;padding:9px 12px;border:none;background:none;border-radius:8px;cursor:pointer;color:inherit;} .pq-menu button:hover{background:#F2F2F5;} .pq-menu button.danger{color:#C0392B;}
 .eb-types{top:46px;right:0;}
-.pq-h{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;padding-right:32px;} .pq-n{font-weight:800;font-size:16px;white-space:nowrap;} .pq-t{font-weight:700;white-space:pre-wrap;flex:1;min-width:0;} .pq-sub{color:#6E6E73;font-weight:400;font-size:13px;}
+.pq-h{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;padding-right:32px;} .pq-n{font-weight:800;font-size:16px;white-space:nowrap;} .pq-t{font-weight:500;white-space:pre-wrap;flex:1;min-width:0;} .pq-sub{color:#6E6E73;font-weight:400;font-size:13px;}
 .pq-src{flex:0 0 auto;font-size:12px;font-weight:700;color:#6E6E73;border:1px solid #D5D5DA;border-radius:99px;padding:1px 8px;white-space:nowrap;}
 .em-gen-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:1px;animation:emGenPulse 1.4s ease-in-out infinite;} @keyframes emGenPulse{0%,100%{opacity:1}50%{opacity:.25}} @media (prefers-reduced-motion:reduce){.em-gen-dot{animation:none}}
 .pq-src.pq-new{color:#1A7F37;border-color:#9AD3A9;background:#EEF8F0;} .pq-src.pq-weak{color:#9A5B00;border-color:#E7C48A;background:#FFF7E8;max-width:180px;overflow:hidden;text-overflow:ellipsis;}
@@ -234,7 +234,7 @@ input[aria-label="공유 코드"]::placeholder{font-size:17px;font-weight:500;le
 .m-rt{white-space:nowrap;} .m-rad{border-top:1.5px solid currentColor;padding:0 2px 0 1px;margin-left:1px;}
 .m-frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.88em;line-height:1.15;margin:0 2px;}
 .m-frac>span:first-child{border-bottom:1.5px solid currentColor;padding:0 3px 1px;} .m-frac>span:last-child{padding:1px 3px 0;}
-.m-txt sup,.m-txt sub{font-size:.72em;line-height:0;}
+.m-txt sup,.m-txt sub{font-size:.72em;line-height:0;} .m-tex .katex{font-size:1.06em;} .m-tex-raw{font-family:ui-monospace,Consolas,monospace;font-size:.92em;color:var(--em-inkMid);}
 `;
 (function installTheme() {
   const st = document.createElement("style"); st.textContent = UI_CSS; document.head.appendChild(st);
@@ -400,6 +400,8 @@ const serverRemote = {
   resultDelete: (id) => apiPost({ action: "resultDelete", id }),
   resultUpdate: (b) => apiPost({ action: "resultUpdate", ...b }),
   resultAi: (id) => apiPost({ action: "resultAi", id }),
+  explainMe: (id, q) => apiPost({ action: "explainMe", id, q }),   // 개인 해설(svc/explain.js)
+  explainGet: (job) => apiPost({ action: "explainGet", job }),
   graderCheck: (b) => apiPost({ action: "graderCheck", ...b }),
   resultManual: (b) => apiPost({ action: "resultManual", ...b }),
   activityList: (params) => apiGet({ action: "activityList", ...(params || {}) }),
@@ -418,6 +420,7 @@ const serverRemote = {
   examTrashList: (all, seen) => apiGet({ action: "examTrashList", ...(all ? { all: "1" } : {}), ...(seen ? { seen: "1" } : {}) }),
   examTrash: (id) => apiPost({ action: "examTrash", id }),
   examRestore: (id, keep) => apiPost({ action: "examRestore", id, ...(keep ? { keep: true } : {}) }),
+  examPurge: (id) => apiPost({ action: "examPurge", id }),   // 휴지통에서 바로 영구 삭제(응시 기록은 남음)
   examKeep: (id, keep) => apiPost({ action: "examKeep", id, keep: !!keep }),   // 보관(자동 정리 안 함)
   examCleanupStats: () => apiGet({ action: "examCleanupStats" }),   // 관리자: 정리 현황
   pushKey: () => apiGet({ action: "pushKey" }),
@@ -831,10 +834,58 @@ function notFrac(a, b, after, before) {
   }
   return false;
 }
+/* ── $…$ 구간만 KaTeX(2026-12-12). 처음 필요할 때 cdnjs 에서 받고, 받기 전·실패면 글자 그대로.
+   돈 표기($5와 $10)는 안 바뀌게: 여는 $ 뒤·닫는 $ 앞이 공백이 아니고, 닫는 $ 뒤가 숫자가 아니고, 안에 한글이 없을 때만 */
+const TEX_RE = /\$(?=[^\s$])((?:\\\$|[^$\n가-힣]){1,400}?)(?<=[^\s\\])\$(?!\d)/g;
+const KATEX_URL = "https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/";
+let katexState = 0;   // 0 아직, 1 받는 중, 2 준비, 3 실패
+// 인쇄처럼 한 번에 그려야 할 때: KaTeX 가 받아질 때까지(최대 ms) 기다림. 실패·시간 초과면 그냥 진행(수식은 글자 그대로)
+function katexReady(ms) {
+  if (katexState >= 2 || typeof window === "undefined") return Promise.resolve();
+  loadKatex();
+  return new Promise((ok) => { const t = setTimeout(ok, ms); window.addEventListener("em-katex", () => { clearTimeout(t); ok(); }, { once: true }); });
+}
+function loadKatex() {
+  if (katexState || typeof document === "undefined") return;
+  katexState = 1;
+  try {
+    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = KATEX_URL + "katex.min.css"; l.crossOrigin = "anonymous"; document.head.appendChild(l);
+    const s = document.createElement("script"); s.src = KATEX_URL + "katex.min.js"; s.crossOrigin = "anonymous"; s.async = true;
+    s.onload = () => { katexState = window.katex && window.katex.renderToString ? 2 : 3; window.dispatchEvent(new Event("em-katex")); };
+    s.onerror = () => { katexState = 3; window.dispatchEvent(new Event("em-katex")); };
+    document.head.appendChild(s);
+  } catch (e) { katexState = 3; }
+}
+let katexTick = 0;
+if (typeof window !== "undefined") window.addEventListener("em-katex", () => { katexTick++; });
+function useKatexTick() {
+  const [n, setN] = useState(katexTick);
+  useEffect(() => { const f = () => setN(katexTick); window.addEventListener("em-katex", f); if (n !== katexTick) f(); return () => window.removeEventListener("em-katex", f); }, []);
+  return n;
+}
+const hasTex = (t) => { TEX_RE.lastIndex = 0; return String(t || "").indexOf("$") >= 0 && TEX_RE.test(String(t)); };
 function mathHtml(raw, depth) {
+  const t0 = String(raw == null ? "" : raw).replace(/\$\$([^$\n]{1,400}?)\$\$/g, "$$$1$$");   // $$…$$(표시 수식 표기)도 $…$ 로(2026-12-12 교차 검토)
+  if (!depth && t0.indexOf("$") >= 0 && t0.length <= 5000 && hasTex(t0)) {
+    let out = "", last = 0, m;
+    TEX_RE.lastIndex = 0;
+    while ((m = TEX_RE.exec(t0))) {
+      out += mathHtml0(t0.slice(last, m.index), 1);
+      const tex = m[1].replace(/\\\$/g, "$");
+      let h = "";
+      if (katexState === 2) { try { h = window.katex.renderToString((/\\(frac|int|sum|lim|prod)\b/.test(tex) && !/\\(text|display)style/.test(tex) ? "\\displaystyle " : "") + tex, { throwOnError: false, output: "html", maxSize: 20, maxExpand: 200, strict: "ignore" }); } catch (e) { h = ""; } }
+      else loadKatex();
+      out += h ? `<span class="m-tex">${h}</span>` : `<span class="m-tex-raw">${escHtml(m[0])}</span>`;
+      last = m.index + m[0].length;
+    }
+    return out + mathHtml0(t0.slice(last), 1);
+  }
+  return mathHtml0(t0, depth);
+}
+function mathHtml0(raw, depth) {
   const t = String(raw == null ? "" : raw);
   if (!MATH_HINT.test(t) || t.length > 5000 || (depth || 0) > 40) return escHtml(t);   // 아주 긴 글·깊은 괄호는 수식 처리 없이(괄호 짝 찾기가 길이 제곱으로 느려지고 재귀가 넘침)
-  const sub = (s) => mathHtml(s, (depth || 0) + 1);
+  const sub = (s) => mathHtml0(s, (depth || 0) + 1);
   // 괄호 짝은 종류별로 한 번만 훑어 표로(여는 괄호마다 끝까지 다시 세면 길이 제곱 — 5000자 바로 아래 칸 100개로 25초 멈추던 것, 12-09 2바퀴)
   const pairs = {};
   const close = (i, open, shut) => {
@@ -891,7 +942,8 @@ function mathHtml(raw, depth) {
 }
 /* 수식이 들어간 글을 손글씨처럼 보여 주는 span (부모의 pre-wrap 줄바꿈은 그대로) */
 function M({ t }) {
-  const html = useMemo(() => mathHtml(t), [t]);
+  const kv = useKatexTick();
+  const html = useMemo(() => mathHtml(t), [t, kv]);
   return <span className="m-txt" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 /* 원본 문제 번호 알약(문제 오른쪽 위) */
@@ -2228,7 +2280,7 @@ function HomeScreen({ exams, recent, onNew, onList, onCode, onStudy, onOpenRecen
 /* 휴지통: 1달 동안 쓰지 않았거나 배정 마감 뒤 정리 기한이 지난 시험지. 30일 안에 되살릴 수 있다.
    2026-12-10 삭제 예정 알림 1단계: 줄마다 영구 삭제 날짜(KST)·남은 일수(글자+색), 삭제 빠른 순, 여러 개 골라 되살리기.
    목록(items)·다시 불러오기는 App 이 가진다(메뉴 배지·홈 안내와 같은 값) */
-function TrashModal({ items, failed, onRetry, onClose, onRestore, busy }) {   // onRestore(목록, 보관?) → 실패한 id
+function TrashModal({ items, failed, onRetry, onClose, onRestore, onPurge, busy }) {   // onRestore(목록, 보관?) → 실패한 id
   const now = Date.now();
   const list = useMemo(() => (items || []).slice().sort((a, b) => (a.purgeAt || 9e15) - (b.purgeAt || 9e15) || (a.title || "").localeCompare(b.title || "")), [items]);
   const [sel, setSel] = useState(() => new Set());
@@ -2237,6 +2289,8 @@ function TrashModal({ items, failed, onRetry, onClose, onRestore, busy }) {   //
   const toggle = (id) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   // 시도한 것만 고른 목록에서 빼고 실패한 것은 다시 넣는다(한 줄 '되살리기'가 다른 줄의 체크를 풀지 않게)
   const go = async (arr, keep) => { if (busy || !arr.length) return; const left = new Set((await onRestore(arr, keep)) || []); const tried = new Set(arr.map((x) => x.id)); setSel((s) => new Set([...s].filter((id) => !tried.has(id) || left.has(id)))); };
+  const [purgeAsk, setPurgeAsk] = useState(false);
+  const purge = async () => { if (busy || !picked.length || !onPurge) return; setPurgeAsk(false); const arr = picked; const left = new Set((await onPurge(arr)) || []); const tried = new Set(arr.map((x) => x.id)); setSel((s) => new Set([...s].filter((id) => !tried.has(id) || left.has(id)))); };
   const boxStyle = { width: 22, height: 22, margin: 0, accentColor: "var(--em-accent)", cursor: "pointer", flex: "0 0 auto" };
   return (
     <Modal title="휴지통" onClose={onClose} wide>
@@ -2256,6 +2310,19 @@ function TrashModal({ items, failed, onRetry, onClose, onRestore, busy }) {   //
               {busy ? "되살리는 중…" : picked.length ? `선택한 ${picked.length}개 되살리기` : "골라서 되살리기"}
             </Btn>
           </span>
+        </div>
+      )}
+      {list.length > 0 && onPurge && (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end", margin: "-2px 0 10px" }}>
+          {purgeAsk ? (
+            <>
+              <span role="alert" style={{ fontSize: 13.5, color: C.bad, flex: "1 1 220px" }}>{`선택한 ${picked.length}개를 지금 영구 삭제할까요? 되살릴 수 없어요. 응시 기록은 남습니다.`}</span>
+              <Btn kind="danger" disabled={busy || !picked.length} onClick={purge} style={{ width: "auto", padding: "9px 14px", fontSize: 14, minHeight: 44 }}>영구 삭제</Btn>
+              <Btn kind="ghost" onClick={() => setPurgeAsk(false)} style={{ width: "auto", padding: "9px 14px", fontSize: 14, minHeight: 44 }}>취소</Btn>
+            </>
+          ) : (
+            <TextBtn tone="bad" disabled={busy || !picked.length} onClick={() => setPurgeAsk(true)} style={{ fontSize: 13.5, minHeight: 44 }}>{picked.length ? `선택한 ${picked.length}개 영구 삭제` : "골라서 영구 삭제"}</TextBtn>
+          )}
         </div>
       )}
       <div className="em-trash-list" style={{ display: "grid", gap: 6, marginBottom: 14 }}>
@@ -2719,7 +2786,7 @@ html,body{margin:0;background:#fff;color:var(--ink);font-family:'Pretendard','Ap
 .cols{display:flex;gap:7mm;align-items:flex-start} .col{flex:1 1 0;min-width:0}
 .q{border-top:1px dashed var(--line);padding-top:3mm;margin-top:4mm} .col .q:first-child{border-top:none;padding-top:0;margin-top:0}
 .qh{display:flex;gap:2.5mm;margin:0 0 2.5mm;align-items:flex-start} .srcp{margin-left:auto;flex:0 0 auto;font-size:8.5pt;font-weight:700;color:var(--sub);border:0.3mm solid var(--line);border-radius:99px;padding:0.4mm 2.4mm;white-space:nowrap}
-.m-rt{white-space:nowrap} .m-rad{border-top:0.3mm solid currentColor;padding:0 0.4mm} .m-frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.88em;line-height:1.1;margin:0 0.5mm} .m-frac>span:first-child{border-bottom:0.3mm solid currentColor;padding:0 0.8mm} sup,sub{font-size:.72em;line-height:0} .qn{font-weight:800;font-size:12pt;white-space:nowrap} .qt{font-weight:700;white-space:pre-wrap} .sub{color:var(--sub);font-weight:400;font-size:9.5pt}
+.m-tex .katex{font-size:1.04em;white-space:nowrap} .m-tex-raw{font-family:Consolas,monospace} .m-rt{white-space:nowrap} .m-rad{border-top:0.3mm solid currentColor;padding:0 0.4mm} .m-frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.88em;line-height:1.1;margin:0 0.5mm} .m-frac>span:first-child{border-bottom:0.3mm solid currentColor;padding:0 0.8mm} sup,sub{font-size:.72em;line-height:0} .qn{font-weight:800;font-size:12pt;white-space:nowrap} .qt{font-weight:500;white-space:pre-wrap} .sub{color:var(--sub);font-weight:400;font-size:9.5pt}
 .opts{display:grid;gap:1.2mm 4mm;margin:0 0 3mm 1mm} .opts.two{grid-template-columns:1fr 1fr} .opts.one{grid-template-columns:1fr} .o{display:flex;gap:1.5mm} .m{color:var(--ac);font-weight:700}
 .space{height:14mm}
 .pas{border:1px solid var(--line);border-radius:6px;padding:2.5mm 3mm;margin:0 0 3mm;font-size:10pt;line-height:1.5;white-space:pre-wrap;background:#FAFAFA}
@@ -2765,7 +2832,8 @@ function paginate(){
   setTimeout(function(){ window.print(); }, 300);
 }
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(paginate);`;
-  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)}</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"><style>${css}</style></head><body><div class="bar">인쇄 창에서 대상을 "PDF로 저장"으로 고르면 파일이 됩니다.<button onclick="window.print()">인쇄 / PDF 저장</button></div><template id="hd">${head}</template><template id="first">${first}</template><template id="keyfirst">${keyFirst}</template><div id="pool" hidden>${items.map(qHtml).join("")}</div><div id="kpool" hidden>${kxHtml}</div><div id="pages"></div><script>${script}</script></body></html>`;
+  const doc = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)}</title>@@KATEX@@<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"><style>${css}</style></head><body><div class="bar">인쇄 창에서 대상을 "PDF로 저장"으로 고르면 파일이 됩니다.<button onclick="window.print()">인쇄 / PDF 저장</button></div><template id="hd">${head}</template><template id="first">${first}</template><template id="keyfirst">${keyFirst}</template><div id="pool" hidden>${items.map(qHtml).join("")}</div><div id="kpool" hidden>${kxHtml}</div><div id="pages"></div><script>${script}</script></body></html>`;
+  return doc.replace("@@KATEX@@", doc.indexOf('class="katex') >= 0 ? `<link rel="stylesheet" href="${KATEX_URL}katex.min.css">` : "");   // 수식(KaTeX)이 있으면 그 글꼴·모양
 }
 function PrintModal({ src, onClose, flash }) {
   const [nameLine, setNameLine] = useState(true);
@@ -2774,8 +2842,11 @@ function PrintModal({ src, onClose, flash }) {
   const go = () => {
     const w = window.open("", "_blank");
     if (!w) return flash("팝업이 막혀 있습니다. 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요.");
-    w.document.write(buildPrintHtml(src, { nameLine, noKey: !!src.noKey }));
-    w.document.close();
+    const write = () => { try { w.document.open(); w.document.write(buildPrintHtml(src, { nameLine, noKey: !!src.noKey })); w.document.close(); } catch (e) {} };
+    if (hasTex(JSON.stringify(src.questions || []))) {   // 수식이 있으면 KaTeX 를 받은 뒤 그림(처음 인쇄에서 $x^2$ 글자 그대로 나오던 것, 2026-12-12 교차 검토). 창은 클릭 때 바로 열어야 팝업이 안 막힘
+      try { w.document.write('<p style="font:16px sans-serif;padding:24px">수식을 준비하는 중…</p>'); } catch (e) {}
+      katexReady(4000).then(write);
+    } else write();
     onClose();
   };
   const lab = (t) => <div style={{ fontSize: 13.5, color: C.sub, margin: "12px 0 6px" }}>{t}</div>;
@@ -3083,6 +3154,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
   const sugIdx = pickTextbook(tbs, subject || scope, sc.grade);
   const tbIdx = tbSel === "auto" ? sugIdx : tbSel === "none" ? -1 : Number(tbSel);
   const textbook = tbIdx >= 0 && tbs[tbIdx] ? tbLabel(tbs[tbIdx]) : "";
+  const tbSubj = !String(subject || "").trim() && tbIdx >= 0 && tbs[tbIdx] ? String(tbs[tbIdx].subject || "").trim().slice(0, 40) : "";   // 과목 칸이 비었고 교과서가 정해지면 그 과목으로(2026-12-12)
   const weakList = useMemo(() => (weakOn && weakSrc && weakSrc !== "err" ? weakPoints(repView(weakSrc), { subject: subject || "", scope: scope.trim() }) : []), [weakOn, weakSrc, subject, scope]);
   const weakPick = weakOn ? weakList.filter((x) => !ownGet(weakOff, x.k)).map((x) => x.k) : [];
   const run = async () => {
@@ -3095,11 +3167,11 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
       let examId = "";
       if (onPrepare) {
         setProg("시험지 저장하는 중…");
-        examId = await onPrepare(scopeOrFiles(), photos.length > 0);
+        examId = await onPrepare(scopeOrFiles(), photos.length > 0, tbSubj);
         if (!examId) { setBusy(false); setProg(""); setErr("시험지를 먼저 저장하지 못했어요. 잠시 후 다시 해 주세요."); return; }
         setProg("");
       }
-      const rq = await remote().jobCreate({ scope: scopeOrFiles(), material: material.trim(), count, difficulty, kind, kinds, subject: subject || "", textbook, explainLen, ...(examId ? { examId } : {}), ...(weakPick.length ? { weak: weakPick } : {}) }, type, photos.length);
+      const rq = await remote().jobCreate({ scope: scopeOrFiles(), material: material.trim(), count, difficulty, kind, kinds, subject: subject || tbSubj, textbook, explainLen, ...(examId ? { examId } : {}), ...(weakPick.length ? { weak: weakPick } : {}) }, type, photos.length);
       if (!rq.ok) { setBusy(false); setErr(errMsg(rq)); return; }
       if (rq.left != null) setAiLeft((x) => ({ ...(x || {}), job: rq.left }));
       /* 사진 업로드가 중간에 실패하면 만들어 둔 작업을 취소해 uploading 상태로 남지 않게 한다(3개 한도 소진 방지) */
@@ -3137,7 +3209,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
     /* 고르는 창 없이 전부 바로 넣는다(2026-12-05). 정답 검사에서 빠진 수 = 만든 유형에서 모자란 수(아예 못 만든 유형은 따로 알림) */
     const failedKinds = (r.failed || "").split(", ").filter(Boolean);
     const dropped = (r.plan || []).filter((p) => !failedKinds.includes(KIND_KO[p.kind] || p.kind)).reduce((n, p) => n + Math.max(0, p.count - p.got), 0);
-    onAdd(r.questions, r.title, { dropped, failed: r.failed || "" });
+    onAdd(r.questions, r.title, { dropped, failed: r.failed || "", subject: tbSubj });
   };
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
@@ -3152,7 +3224,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
       const p = plan[i];
       if (!alive.current || (lastErr && STOP_ERR.includes(lastErr.error))) { bad.push(KIND_KO[p.kind] || p.kind); done.push({ ...p, got: 0 }); continue; }
       if (plan.length > 1) setProg(`${KIND_KO[p.kind] || p.kind} ${p.count}문항 만드는 중… (${i + 1}/${plan.length})`);
-      const r = await remote().generate({ scope: scopeOrFiles(), material: material.trim(), count: p.count, difficulty, kind: p.kind, textbook, explainLen, subject: subject || "", ...(weakPick.length ? { weak: weakPick } : {}), ...(ticket ? { ticket } : plan.length > 1 ? { planTotal } : {}) });
+      const r = await remote().generate({ scope: scopeOrFiles(), material: material.trim(), count: p.count, difficulty, kind: p.kind, textbook, explainLen, subject: subject || tbSubj, ...(weakPick.length ? { weak: weakPick } : {}), ...(ticket ? { ticket } : plan.length > 1 ? { planTotal } : {}) });
       if (r.ticket) ticket = r.ticket;   // 실패해도 서버가 센 경우 ticket 을 줌 → 다음 유형은 다시 세지 않음
       if (!r.ok) { lastErr = r; bad.push(KIND_KO[p.kind] || p.kind); done.push({ ...p, got: 0 }); continue; }
       const qs = (r.questions || []).map((q) => normalizeQuestion(q, 0)).filter((q) => q.text && (q.type === "essay" ? true : q.type === "short" ? !!q.answerText : q.options && q.answers.length));
@@ -3261,6 +3333,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
                   <option value="none">교과서 지정 안 함</option>
                 </select>
               )}
+              {tbSubj && <p style={{ fontSize: 13, color: C.sub, margin: "6px 0 0" }}>과목 칸이 비어 있어 「{tbSubj}」(으)로 채워요.</p>}
             </>
           )}
 
@@ -3735,7 +3808,7 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
     const add = qs.map((q) => ({ id: uid(), text: q.text, explain: q.explain || "", options: q.type && q.type !== "mc" ? null : q.options, answers: q.answers, type: q.type || "mc", answerText: q.answerText || "", tags: q.tags || [], svg: q.svg || "", passage: q.passage || "", ...(q.weak ? { weak: String(q.weak).slice(0, 40) } : {}) }));   // 그림·지문도 함께(빠지면 도형 문항이 그림 없이 들어감)
     setDraft((d) => {   // 만드는 사이에 고친 내용 위에 넣는다(누른 때의 옛 draft 로 덮지 않게)
       const existing = d.questions.filter((q) => q.text.trim() || q.answers.length || (q.answerText || "").trim());
-      return { ...d, questions: [...existing, ...add], title: d.title.trim() ? d.title : title || "" };
+      return { ...d, questions: [...existing, ...add], title: d.title.trim() ? d.title : title || "", subject: String(d.subject || "").trim() ? d.subject : (info && info.subject) || d.subject || "" };
     });
     setGenOpen(false);
     setFresh({ ids: new Set(add.map((q) => q.id)), n: add.length, dropped: (info && info.dropped) || 0, failed: (info && info.failed) || "" });
@@ -4345,6 +4418,51 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
 
 /* ── 화면: 결과 ──────────────────────────────── */
 /* run.past 가 있으면 분석 리포트 기록에서 다시 연 결과(같은 화면·같은 버튼). readOnly = 선생님이 학생 기록을 볼 때(버튼 없이 보기만) */
+/* 개인 해설(2026-12-12): 해설을 펼치면 밑에 버튼 → 내 답을 보고 쓴 짧은 해설. 하루 15회(같은 답 다시 받아도 1회) */
+/* 받은 개인 해설·진행 중인 요청을 문항별로 기억(2026-12-12 교차 검토): 해설을 접었다 펴도 다시 묻지 않고(하루 몫 안 깎임), 기다리던 요청은 이어서 받는다 */
+const XPL_MEM = new Map();
+function PersonalExplain({ resultId, qid }) {
+  const key = resultId + ":" + qid;
+  const [st, setSt] = useState(() => { const m = XPL_MEM.get(key); return m && m.res ? { busy: false, ...m.res } : { busy: !!(m && m.p), text: "", err: "", left: null }; });
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; const m = XPL_MEM.get(key); if (m && m.p && !m.res) m.p.then((res) => { if (alive.current) setSt({ busy: false, ...res }); }); return () => { alive.current = false; }; }, [key]);
+  const ask = async () => {
+    let r = await remote().explainMe(resultId, qid);
+    const left = r && r.left != null ? r.left : null;
+    if (r && r.ok && r.job) {
+      const job = r.job, t0 = Date.now();
+      while (Date.now() - t0 < 180000) {   // 접어도(화면에서 빠져도) 끝까지 받아 둔다
+        await new Promise((ok) => setTimeout(ok, 3000));
+        r = await remote().explainGet(job);
+        if (!(r && r.ok && r.wait)) break;
+      }
+      if (r && r.ok && r.wait) r = { ok: false, error: "slow" };
+    }
+    if (r && r.ok && r.text) return { text: r.text, err: "", left };
+    return { text: "", left, err: r && r.error === "ai_limit" ? "오늘 개인 해설 횟수를 다 썼어요. 내일 다시 채워져요." : r && r.error === "slow" ? "시간이 오래 걸리고 있어요. 잠시 뒤 다시 눌러 주세요." : (r && r.message) || errMsg(r) };
+  };
+  const go = async () => {
+    if (st.busy) return;
+    setSt((s) => ({ ...s, busy: true, err: "" }));
+    const p = ask().catch(() => ({ text: "", left: null, err: "개인 해설을 만들지 못했어요. 잠시 뒤 다시 눌러 주세요." }));
+    XPL_MEM.set(key, { p });
+    const res = await p;
+    XPL_MEM.set(key, res.text ? { res } : {});   // 실패는 기억하지 않음(다시 누를 수 있게)
+    if (alive.current) setSt({ busy: false, ...res });
+  };
+  if (st.text) return (
+    <div style={{ marginTop: 10, padding: "10px 12px", border: `1px solid ${C.accent}`, background: C.accentSoft, borderRadius: 10, fontSize: 14.5, lineHeight: 1.65, color: C.ink, whiteSpace: "pre-wrap" }}>
+      <div style={{ fontWeight: 700, marginBottom: 4 }}>개인 해설 <span style={{ fontWeight: 500, fontSize: 12.5, color: C.sub }}>내 답을 보고 AI 가 쓴 해설{st.left != null ? ` · 오늘 ${st.left}번 남음` : ""}</span></div>
+      <M t={st.text} />
+    </div>
+  );
+  return (
+    <div style={{ marginTop: 8 }}>
+      <TextBtn onClick={go} disabled={st.busy} style={{ padding: 0, fontSize: 14 }}>{st.busy ? "개인 해설 쓰는 중… (보통 30초 안)" : "개인 해설 — 내 답 기준으로 다시 설명"}</TextBtn>
+      {st.err && <p role="alert" style={{ fontSize: 13, color: C.bad, margin: "4px 0 0" }}>{st.err}</p>}
+    </div>
+  );
+}
 function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, toast, onMyResults, onStudy, loggedIn, resultId, canNote, onMakeNote, saveState, onResend, onRemake, onBack, backLabel, readOnly }) {
   const [reported, setReported] = useState({});   // 문항 id → 신고함
   const report = async (qid) => {
@@ -4519,6 +4637,7 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
                   <M t={q.explain} />
                 </div>
               )}
+              {q.explain && isOpen(q.id) && loggedIn && resultId && remote().kind === "server" && <PersonalExplain resultId={resultId} qid={q.id} />}
             </Card>
             </React.Fragment>
           );
@@ -6311,6 +6430,18 @@ function ExamMaker() {
     return [done, fail];
   };
   const showUndo = (kind, items, msg) => { clearTimeout(undoTimer.current); setUndo({ kind, items, msg }); undoTimer.current = setTimeout(() => setUndo(null), 10000); };
+  const purgeTrash = async (arr) => {   // 휴지통에서 바로 영구 삭제(2026-12-12): 응시 기록은 남음
+    if (trashBusy || !arr.length) return arr.map((x) => x.id);
+    const uid = uidRef.current;
+    setTrashBusy(true);
+    const [done, fail] = await inParts(arr, (it) => remote().examPurge(it.id));
+    setTrashBusy(false);
+    if (uidRef.current !== uid) return [];
+    if (done.length) { const ids = new Set(done.map((x) => x.id)); setTrash((t) => (t || []).filter((x) => !ids.has(x.id))); flash(done.length === 1 ? `"${done[0].title || "제목 없음"}"을(를) 영구 삭제했습니다.` : `시험지 ${done.length}개를 영구 삭제했습니다.`); }
+    await loadTrash(true);
+    if (fail.length) flash(`${fail.length}개는 지우지 못했습니다. 잠시 후 다시 시도해 주세요.`);
+    return fail.map((x) => x.id);
+  };
   const restoreTrash = async (arr, keep) => {
     if (trashBusy || !arr.length) return arr.map((x) => x.id);
     const uid = uidRef.current;
@@ -6567,11 +6698,11 @@ function ExamMaker() {
     setJobs((js) => [...js]);
   };
   /* AI 창의 고급 발주 직전: 지금 시험지를 저장(제목이 비면 범위로 임시 제목)하고 id 를 돌려준다 */
-  const genPrepare = async (scope, hasPhotos) => {
+  const genPrepare = async (scope, hasPhotos, subj) => {
     if (!draft) return null;
     const { autoShare, ...base } = draft;
     const title = (base.title || "").trim() || String(scope || (hasPhotos ? "사진으로 만든 문제" : "AI 문제")).replace(/\s+/g, " ").slice(0, 80);
-    const next = { ...base, title, updatedAt: Date.now(), ...(autoShare && !base.code ? { genAutoShare: true } : {}) };
+    const next = { ...base, title, subject: String(base.subject || "").trim() ? base.subject : (subj || base.subject || ""), updatedAt: Date.now(), ...(autoShare && !base.code ? { genAutoShare: true } : {}) };
     if (!(await persist(upsert(examsRef.current, next)))) return null;
     setDraft(autoShare !== undefined ? { ...next, autoShare } : next);
     setSavedSnap(snapOf(next));
@@ -6984,7 +7115,7 @@ function ExamMaker() {
       {printSrc && <PrintModal src={printSrc} onClose={() => setPrintSrc(null)} flash={flash} />}
       {acctOpen && user && <AccountModal user={user} onClose={() => setAcctOpen(false)} onLogout={logoutNow} flash={flash} onUser={(u) => { setUser(u); const a = authGet(); if (a) authSet({ token: a.token, user: u }); }} />}
       {navOn && <NavBar screen={screen} role={(user && user.role) || "admin"} go={navGo} onAccount={() => setAcctOpen(true)} user={user} badge={unseen} trashBadge={trashSoon.length} />}
-      {trashOpen && trashOn && <TrashModal items={trashErr ? null : trash} failed={trashErr} onRetry={() => { setTrashErr(false); loadTrash(true); }} busy={trashBusy} onClose={() => setTrashOpen(false)} onRestore={restoreTrash} />}
+      {trashOpen && trashOn && <TrashModal items={trashErr ? null : trash} failed={trashErr} onRetry={() => { setTrashErr(false); loadTrash(true); }} busy={trashBusy} onClose={() => setTrashOpen(false)} onRestore={restoreTrash} onPurge={purgeTrash} />}
       {undo && (
         <div className="em-toast em-undo" role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", marginBottom: toast ? 56 : 0, background: C.ink, color: C.bg, padding: "4px 8px 4px 18px", borderRadius: 12, fontSize: 14.5, maxWidth: "88vw", zIndex: 75, display: "flex", alignItems: "center", gap: 8 }}>
           <span>{undo.msg}</span>
