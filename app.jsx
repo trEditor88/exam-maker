@@ -31,10 +31,13 @@ const C = {
   shadow: "var(--em-shadow)", dim: "var(--em-dim)",
   onAccent: "var(--em-onAccent)",   // 액센트 배경 위 글자색(다크에서는 어두운 글자로 대비 확보)
   warnLine: "var(--em-warnLine)",   // 경고 상자 테두리
+  // 꽉 찬 칩(휴지통 남은 일수·메뉴 배지): 칩 배경과 그 위 글자. 라이트·다크 모두 4.5:1 이상(라이트 빨강 5.4·주의 5.9, 다크 빨강 5.6·주의 9.6)
+  badChip: "var(--em-badChip)", onBadChip: "var(--em-onBadChip)",
+  warnChip: "var(--em-warnChip)", onWarnChip: "var(--em-onWarnChip)",
 };
 /* Light 하우스 팔레트(설명서·리포트·오답노트와 같은 얼굴) */
-const THEME_LIGHT = { bg: "#FFFFFF", card: "#F5F5F7", field: "#FFFFFF", ink: "#1D1D1F", inkMid: "#3A3A3C", sub: "#6E6E73", line: "#E0E0E0", lineSoft: "#ECECEF", accent: "#0066CC", accentSoft: "#E8F1FB", good: "#15803D", goodSoft: "#E6F4EA", warn: "#9A6700", warnSoft: "#FFF4DD", bad: "#C0392B", badSoft: "#FBE9E7", shadow: "0 4px 20px rgba(0,0,0,.05)", dim: "rgba(29,29,31,.45)", onAccent: "#FFFFFF", warnLine: "#F3DFB0" };
-const THEME_DARK = { bg: "#000000", card: "#1C1C1E", field: "#2C2C2E", ink: "#F5F5F7", inkMid: "#D1D1D6", sub: "#A1A1A6", line: "#3A3A3C", lineSoft: "#2C2C2E", accent: "#4A9EFF", accentSoft: "#17304B", good: "#4CC38A", goodSoft: "#143021", warn: "#E0A526", warnSoft: "#3A2E10", bad: "#FF6B5B", badSoft: "#3B1A17", shadow: "none", dim: "rgba(0,0,0,.6)", onAccent: "#000000", warnLine: "#5A4A1E" };   // 다크 primary 버튼: 흰 글자(2.9:1) 대신 어두운 글자(7:1)
+const THEME_LIGHT = { bg: "#FFFFFF", card: "#F5F5F7", field: "#FFFFFF", ink: "#1D1D1F", inkMid: "#3A3A3C", sub: "#6E6E73", line: "#E0E0E0", lineSoft: "#ECECEF", accent: "#0066CC", accentSoft: "#E8F1FB", good: "#15803D", goodSoft: "#E6F4EA", warn: "#9A6700", warnSoft: "#FFF4DD", bad: "#C0392B", badSoft: "#FBE9E7", shadow: "0 4px 20px rgba(0,0,0,.05)", dim: "rgba(29,29,31,.45)", onAccent: "#FFFFFF", warnLine: "#F3DFB0", badChip: "#C0392B", onBadChip: "#FFFFFF", warnChip: "#8A5A00", onWarnChip: "#FFFFFF" };
+const THEME_DARK = { bg: "#000000", card: "#1C1C1E", field: "#2C2C2E", ink: "#F5F5F7", inkMid: "#D1D1D6", sub: "#A1A1A6", line: "#3A3A3C", lineSoft: "#2C2C2E", accent: "#4A9EFF", accentSoft: "#17304B", good: "#4CC38A", goodSoft: "#143021", warn: "#E0A526", warnSoft: "#3A2E10", bad: "#FF6B5B", badSoft: "#3B1A17", shadow: "none", dim: "rgba(0,0,0,.6)", onAccent: "#000000", warnLine: "#5A4A1E", badChip: "#C62828", onBadChip: "#FFFFFF", warnChip: "#E0A526", onWarnChip: "#000000" };   // 다크 primary 버튼: 흰 글자(2.9:1) 대신 어두운 글자(7:1)
 
 const FONT =
   "'Pretendard','Apple SD Gothic Neo','Malgun Gothic',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif";
@@ -112,7 +115,10 @@ body.em-has-nav .em-toast{bottom:calc(84px + env(safe-area-inset-bottom));}
 .em-jump button svg{width:20px;height:20px;display:block;}
 .em-jump button:hover{background:${C.line};}
 @media (min-width:1024px){.em-jump{right:max(14px, calc(50% - 584px));}}
-.em-nav-dot{position:absolute;top:-6px;right:-10px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:${C.bad};color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;line-height:1;}
+.em-nav-dot{position:absolute;top:-6px;right:-10px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:${C.badChip};color:${C.onBadChip};font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;line-height:1;}
+.em-nav-dot.warn{background:${C.warnChip};color:${C.onWarnChip};}
+.em-chip{display:inline-flex;align-items:center;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:800;line-height:1.4;white-space:nowrap;}
+.em-chip.bad{background:${C.badChip};color:${C.onBadChip};} .em-chip.warn{background:${C.warnChip};color:${C.onWarnChip};} .em-chip.neutral{background:${C.bg};color:${C.inkMid};box-shadow:inset 0 0 0 1px ${C.line};}
 .em-hero:hover{filter:brightness(1.04);} .em-hero:focus-visible{outline:2px solid ${C.ink};outline-offset:2px;}
 body.em-has-nav .em-page{padding-bottom:104px !important;}
 .em-split-side{display:none;}
@@ -203,6 +209,9 @@ input[aria-label="공유 코드"]::placeholder{font-size:17px;font-weight:500;le
 @media (max-width:639px){.em-rt-table{display:none;} .em-rt-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;}}
 .em-quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .em-quick .em-quick-wide{grid-column:1 / -1;}
+.em-savebar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;min-height:52px;margin:0 -18px 10px;padding:6px 18px;padding-top:max(6px, env(safe-area-inset-top));background:${C.bg};border-bottom:1px solid ${C.line};box-sizing:border-box;}
+.em-new-top{display:block;width:100%;min-height:48px;margin:4px 0 0;padding:12px 20px;border-radius:999px;border:1px solid transparent;background:${C.accent};color:${C.onAccent};font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;}
+@media (min-width:600px){.em-new-top{width:auto;}}
 .em-ico svg{width:100%;height:100%;display:block;}
 .em-btn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;}
 @media (max-width:639px){.em-btn-grid{grid-template-columns:1fr 1fr;} .em-btn-grid > :last-child:nth-child(odd){grid-column:1 / -1;}}
@@ -308,6 +317,17 @@ async function apiGet(params) {
   // 조회도 POST 로 보낸다: 토큰이 주소(브라우저 기록·로그)에 남지 않게
   return apiPost(params);
 }
+/* 관리자 보안 코드가 필요한 작업(관리자 계정 만들기·관리자로 바꾸기·다른 관리자 비밀번호·워커 연결 코드 바꾸기, 12-11):
+   서버가 need_rc_code(또는 틀림 bad_rc_code)를 주면 원격 Claude 보안 코드 6자리를 물어 같은 요청을 다시 보낸다(최대 3번, 취소하면 canceled) */
+async function withRcCode(send) {
+  let r = await send({});
+  for (let i = 0; i < 3 && r && (r.error === "need_rc_code" || r.error === "bad_rc_code"); i++) {
+    const code = window.prompt((r.error === "bad_rc_code" ? "보안 코드가 맞지 않아요. " : "") + "관리자 계정·워커 연결 코드를 바꾸려면 원격 Claude 보안 코드 6자리를 넣어 주세요.");
+    if (code === null) return { ok: false, error: "canceled" };
+    r = await send({ code: code.trim() });
+  }
+  return r;
+}
 async function apiPost(body) {
   let r;
   const a = authGet();
@@ -363,8 +383,8 @@ const serverRemote = {
   aiUsage: () => apiPost({ action: "aiUsage" }),   // 오늘 AI 사용량(기능별 사용/한도·다시 채워지는 시각)
   changePw: (b) => apiPost({ action: "changePw", ...b }),
   userList: () => apiGet({ action: "userList" }),
-  userCreate: (b) => apiPost({ action: "userCreate", ...b }),
-  userUpdate: (b) => apiPost({ action: "userUpdate", ...b }),
+  userCreate: (b) => withRcCode((c) => apiPost({ action: "userCreate", ...b, ...c })),
+  userUpdate: (b) => withRcCode((c) => apiPost({ action: "userUpdate", ...b, ...c })),
   userDelete: (id) => apiPost({ action: "userDelete", id }),
   examList: () => apiGet({ action: "examList" }),
   examSave: (exam) => apiPost({ action: "examSave", exam }),
@@ -382,16 +402,19 @@ const serverRemote = {
   reportRequest: (studentId, subject) => apiPost({ action: "reportRequest", ...(studentId ? { studentId } : {}), ...(subject ? { subject } : {}) }),
   repSelSet: (ids, notes, on) => apiPost({ action: "repSelSet", ids: ids || [], notes: notes || [], on: !!on }),
   repSubjSet: (code, subject) => apiPost({ action: "repSubjSet", code, subject: subject || "" }),
-  workerKeySet: (key) => apiPost({ action: "workerKeySet", key }),
+  workerKeySet: (key) => withRcCode((c) => apiPost({ action: "workerKeySet", key, ...c })),
   genApiGet: () => apiPost({ action: "genApiGet" }),
   genApiSet: (cfg) => apiPost({ action: "genApiSet", ...cfg }),
   assignList: (code) => apiGet(code ? { action: "assignList", code } : { action: "assignList" }),
   assignListMany: (codes) => apiGet({ action: "assignList", codes }),
   assignSet: (code, studentIds, dueAt, memo, purgeDays) => apiPost({ action: "assignSet", code, studentIds, dueAt: dueAt || 0, memo: memo || "", purgeDays: purgeDays == null ? 30 : purgeDays }),
   assignUpdate: (code, dueAt, memo, purgeDays) => apiPost({ action: "assignUpdate", code, dueAt: dueAt || 0, memo: memo || "", purgeDays: purgeDays == null ? 30 : purgeDays }),
-  examTrashList: (all) => apiGet({ action: "examTrashList", ...(all ? { all: "1" } : {}) }),
+  // seen: 사이트가 이 목록으로 삭제 예정 알림(배지·홈 안내·휴지통 창)을 그린다 → 서버가 '주인이 알림을 본 시각'을 남김(2026-12-11, 못 보면 지우지 않음)
+  examTrashList: (all, seen) => apiGet({ action: "examTrashList", ...(all ? { all: "1" } : {}), ...(seen ? { seen: "1" } : {}) }),
   examTrash: (id) => apiPost({ action: "examTrash", id }),
-  examRestore: (id) => apiPost({ action: "examRestore", id }),
+  examRestore: (id, keep) => apiPost({ action: "examRestore", id, ...(keep ? { keep: true } : {}) }),
+  examKeep: (id, keep) => apiPost({ action: "examKeep", id, keep: !!keep }),   // 보관(자동 정리 안 함)
+  examCleanupStats: () => apiGet({ action: "examCleanupStats" }),   // 관리자: 정리 현황
   pushKey: () => apiGet({ action: "pushKey" }),
   pushSubscribe: (sub) => apiPost({ action: "pushSubscribe", sub }),
   pushUnsubscribe: (endpoint) => apiPost({ action: "pushUnsubscribe", endpoint }),
@@ -567,6 +590,11 @@ const ERR = {
   fs_bad_response: "파일 서버 응답이 올바르지 않습니다. 잠시 후 다시 시도해 주세요.",
   bad_code: "코드는 영문·숫자 5자입니다.",
   offline: "서버가 연결되어 있어야 쓸 수 있는 기능입니다.",
+  need_rc_code: "원격 Claude 보안 코드 6자리가 필요한 작업입니다.",
+  bad_rc_code: "보안 코드가 맞지 않습니다.",
+  rc_code_locked: "보안 코드를 여러 번 틀려 30분 동안 잠겼습니다.",
+  need_rc_setup: "이 작업은 원격 Claude 보안 코드로 확인합니다. 원격 Claude 사이트에서 보안 코드를 먼저 정해 주세요.",
+  canceled: "취소했습니다.",
 };
 /* 오류 코드 → 문구. 같은 코드가 상황마다 다른 뜻이면(사진 too_big, 워커 bad_key) 호출처가 over 로 덮는다 */
 const errMsg = (r, over) => (over && r && over[r.error]) || ERR[r && r.error] || (r && r.message ? `서버 오류: ${r.message}` : "요청에 실패했습니다. 잠시 후 다시 시도해 주세요.");
@@ -601,6 +629,26 @@ const fmtDate = (t) => {
     return "";
   }
 };
+
+/* ── 휴지통 영구 삭제 예정(2026-12-10): 날짜·남은 일수는 기기 시간대와 상관없이 한국 시간(KST) 달력 기준 ── */
+const KST_MS = 9 * 3600000;
+const kstDayNo = (t) => Math.floor((Number(t) + KST_MS) / 86400000);
+const purgeDaysLeft = (purgeAt, now) => kstDayNo(purgeAt) - kstDayNo(now == null ? Date.now() : now);   // 0 = 오늘, 음수 = 지났는데 아직 정리 전(매시 정각에 지움)
+const fmtKDay = (t) => { const d = new Date(Number(t) + KST_MS); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${"일월화수목금토"[d.getUTCDay()]})`; };
+// 빈 초안(제목 없음 + 문항 1개 이하)은 알림 개수에서 뺀다. nq 를 모르는 옛 서버 응답이면 빈 초안으로 보지 않는다(알림을 숨기지 않는 쪽)
+const isBlankDraft = (it) => !!it && !String(it.title || "").trim() && it.nq != null && Number(it.nq) <= 1;
+const TRASH_WARN_DAYS = 7;
+const trashSoonOf = (items, now) => (items || []).filter((it) => it && it.purgeAt && !isBlankDraft(it) && purgeDaysLeft(it.purgeAt, now) <= TRASH_WARN_DAYS);
+// 영구 삭제 날짜 글자: 주인이 아직 삭제 예정 알림을 못 본 것(seen=false)은 '빨라도'(알림을 본 날부터 7일은 남긴다, 2026-12-11)
+const purgeWhen = (it) => (it && it.seen === false ? `빨라도 ${fmtKDay(it.purgeAt)}` : fmtKDay(it.purgeAt));
+// 휴지통 줄의 남은 일수 표시: 색만이 아니라 글자로도 알린다
+const purgeTag = (purgeAt, now) => {
+  const d = purgeDaysLeft(purgeAt, now);
+  if (d < 0) return { t: "곧 삭제", tone: "bad", d };
+  if (d === 0) return { t: "오늘 삭제", tone: "bad", d };
+  if (d === 1) return { t: "내일 삭제", tone: "bad", d };
+  return { t: `${d}일 남음`, tone: d <= TRASH_WARN_DAYS ? "warn" : "neutral", d };
+};
 const fmtDateTime = (t) => {
   try {
     return new Date(t).toLocaleString("ko-KR", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -629,9 +677,9 @@ function assignStatus(a) {
   if (a.closeAt && now > a.closeAt) return { t: "마감", tone: "bad", open: false };
   const dl = a.dueAt || a.closeAt;   // 배정 마감이 우선, 없으면 응시 마감
   if (a.dueAt && now > a.dueAt) return { t: `기한 지남 · ${fmtDateTime(a.dueAt)}`, tone: "bad", open: true };
-  if (dl && dl - now < 86400000) return { t: `곧 마감 · ${fmtDateTime(dl)}`, tone: "warn", open: true };
+  if (dl && dl - now < 3 * 86400000) return { t: `곧 마감 · ${fmtDateTime(dl)}`, tone: "warn", open: true };   // 마감 임박(3일 안)만 노랑(시험지UI 5-5)
   if (dl) return { t: `${fmtDateTime(dl)} 마감`, tone: "accent", open: true };
-  return { t: "열림", tone: "accent", open: true };
+  return { t: "", tone: "accent", open: true };   // 그냥 열려 있으면 배지 없음("열림"은 모든 줄에 같아서 정보가 없음)
 }
 const assignDeadline = (a) => a.dueAt || a.closeAt || 0;
 /* 과목 계열(2026-12-05 분석 리포트 과목 칸): 세부 과목 이름 → 국어·영어·수학·과학·사회·한국사·기타. 서버 worker/src/lib/subj.js 와 같은 규칙 */
@@ -958,7 +1006,8 @@ function normalizeQuestion(q, nOpt) {
     answerText: asStr(src.answerText),                          // 주관식 정답(| 로 여러 개) / 서술형 모범 답안
     tags: Array.isArray(src.tags) ? src.tags.map(asStr).map((t) => t.trim()).filter(Boolean).slice(0, 8) : [],
     src: asStr(src.src).slice(0, 20),                            // 원본 문제 번호(변형 문제). 문제 글에 넣지 않고 오른쪽 위 알약으로 표시
-    ...(asStr(src.weak).trim() ? { weak: asStr(src.weak).trim().slice(0, 40) } : {}),   // 분석 리포트 반영으로 만든 문항: 겨냥한 약점 이름(편집 화면 표시, 공유본에는 안 들어감)
+    ...(asStr(src.weak).trim() ? { weak: asStr(src.weak).trim().slice(0, 40) } : {}),
+    ...(Number(src.na) > 1 ? { na: Math.min(20, Math.floor(Number(src.na))) } : {}),   // 정답 뺀 응시용 시험지(서버 QUIZ_MASK)의 정답 개수: '정답 여러 개' 표시만   // 분석 리포트 반영으로 만든 문항: 겨냥한 약점 이름(편집 화면 표시, 공유본에는 안 들어감)
   };
 }
 /* 서버가 발주 문항을 넣은 표시(jobs.js examAppend): {at, job, ids, n, dropped, seen}. 저장할 때 at 을 그대로 보내야 서버가 옛 사본으로 덮어쓰지 않았다고 본다 */
@@ -988,6 +1037,7 @@ function normalizeExam(x) {
     options,
     questions: ((qs) => { const all = legacyAll(qs); return qs.map((q) => legacySrc(q, asStr(src.title), all)); })(questionsRaw.map((q) => normalizeQuestion(q, options.length))),
     shuffle: !!src.shuffle,
+    keep: !!src.keep,   // 보관(자동 정리 안 함). 서버는 exams.keep 열이 기준이고 json 에는 저장하지 않는다(2026-12-11)
     subject: asStr(src.subject),
     level: LEVELS.indexOf(src.level) >= 0 ? src.level : "기본",
     timeLimit: Math.max(0, Math.min(300, Math.floor(Number(src.timeLimit) || 0))),
@@ -1150,9 +1200,41 @@ async function scanHandoffTake(userId) {   // userId: 지금 로그인한 계정
   } catch (e) { return null; }
 }
 const RESTORE_SCREENS = ["list", "study", "myresults", "code"];   // 새로고침해도 그대로 여는 화면(따로 불러올 상태가 없는 것)
+/* 역할이 맞을 때만 주소로 바로 여는 화면(2026-12-10 시험지UI 7-2: #/admin 을 직접 넣으면 홈으로 튕기던 것). 서버 쪽 권한 확인은 그대로, 화면 이동만 */
+const ROLE_SCREENS = ["admin", "students"];
+/* 자동 정리 예고(2026-12-10 시험지UI 1-1): 서버 examList 가 준 trashAt(휴지통으로 옮겨질 수 있는 가장 이른 시각)에서 7일 안 것만 고른다.
+   기준은 서버(정기 작업과 같은 조건) 한 곳, 화면은 한국 날짜만 센다. 휴지통 안의 영구 삭제 예고는 위 trashSoonOf(삭제 예정 알림 1단계)가 맡는다.
+   정기 작업은 매시 정각에 돌므로 예고 시각을 다음 정각으로 올려 센다(23:20 예고가 '오늘'로 보이던 것) */
+const cleanDays = (at, now) => kstDayNo(at) - kstDayNo(now);
+const cleanMD = (at) => { const d = new Date(at + KST_MS); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+const cleanWhen = (at, now, verb) => { const d = cleanDays(at, now); return d <= 0 ? `오늘 ${verb}` : `${d}일 뒤 ${verb} (${cleanMD(at)})`; };
+function cleanupSoon(cleanup, exams, uid, now) {
+  const c = cleanup || {}, ta = c.trashAt || {};
+  const trash = (exams || [])
+    .filter((e) => (!e.ownerId || e.ownerId === uid) && !e.keep && ta[e.id] && !((e.updatedAt || 0) > (c.at || 0)))   // 받은 뒤 이 기기에서 고친 시험지는 예고가 낡았으니 빼기
+    .map((e) => ({ id: e.id, title: e.title || "제목 없음", at: Math.ceil(ta[e.id] / 3600000) * 3600000 }))
+    .filter((x) => cleanDays(x.at, now) <= TRASH_WARN_DAYS).sort((a, b) => a.at - b.at);
+  return { trash };
+}
+const canOpenScreen = (u, h) => !!u && (h === "admin" ? isLite(u) : h === "students" ? u.role !== "student" : true);
 const TAKE_KEEP_MS = 24 * 3600 * 1000;
 /* 이어 풀기 저장본이 같은 시험지 모양일 때만 되살린다(문항 id·보기 수) */
 const takeSig = (src) => src.questions.map((q) => `${q.id}:${(Array.isArray(q.options) && q.options.length >= 2 ? q.options : src.options || []).length}`).join(",");   // 이어 풀기 저장은 하루만 유지
+/* 정답 뺀 응시용 시험지(서버 QUIZ_MASK, 12-11)에 제출 뒤 받은 정답(key: [{id, answers, answerText, explain}])을 채운다.
+   src 문항은 원본 보기 번호 그대로, run.questions 는 섞은 표시 위치(perm)로 바꿔 넣는다 */
+function runWithKey(run, key) {
+  if (!run || !run.masked || !Array.isArray(key)) return run;
+  const by = new Map(key.map((k) => [String(k && k.id), k]));
+  const ints = (a) => (Array.isArray(a) ? a.map(Number).filter((x) => Number.isInteger(x) && x >= 0) : []);
+  const kOf = (q) => { const k = by.get(String(q.id)); return k ? { answers: ints(k.answers), answerText: asStr(k.answerText), explain: asStr(k.explain) } : null; };
+  const srcQs = run.src.questions.map((q) => { const k = kOf(q); return k ? { ...q, ...k } : q; });
+  const qs = run.questions.map((q) => {
+    const k = kOf(q); if (!k) return q;
+    const pos = {}; (q.perm || []).forEach((orig, disp) => (pos[orig] = disp));
+    return { ...q, ...k, answers: q.perm ? k.answers.map((a) => pos[a]).filter((x) => x != null).sort((x, y) => x - y) : k.answers };
+  });
+  return { ...run, masked: false, src: { ...run.src, questions: srcQs }, questions: qs };
+}
 function buildRun(src, code, onlyIds, fixed) {
   const shared = src.options;
   /* fixed: 새로고침 뒤 이어 풀기용으로 저장해 둔 { at, sp, perm, order } — 같은 섞기·시작 시각을 되살린다 */
@@ -1229,6 +1311,42 @@ function Btn({ children, onClick, kind = "primary", disabled, style, ariaLabel }
 }
 
 /* 테두리 없는 텍스트 버튼 */
+/* 더보기(⋯) 메뉴: 드문 동작을 접어 둔다(2026-12-10 시험지UI 4-1, 뒤 장의 문항·목록 메뉴도 이것을 쓴다).
+   items: [{ t: 글자, on: 누르면, disabled, sep: 위에 구분선 }]. 떠 있는 창 대신 버튼 아래로 펼쳐지는 목록이라 화면 밖으로 잘리지 않는다.
+   Esc·바깥 누르기로 닫히고, 열면 첫 항목에 초점, 닫으면 버튼으로 초점이 돌아간다 */
+function MoreMenu({ items, label = "더보기", ariaLabel, style }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef(null), btn = useRef(null), list = useRef(null);
+  const live = (items || []).filter(Boolean);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e) => { if (wrap.current && !wrap.current.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === "Escape") { setOpen(false); btn.current && btn.current.focus(); } };
+    document.addEventListener("pointerdown", onDown); document.addEventListener("keydown", onKey);
+    const f = list.current && list.current.querySelector("button:not([disabled])"); if (f) f.focus();
+    return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+  if (!live.length) return null;
+  return (
+    <div ref={wrap} style={style}>
+      <button ref={btn} type="button" className="em-btn" aria-expanded={open} aria-label={ariaLabel} onClick={() => setOpen((v) => !v)}
+        style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, width: "100%", minHeight: 44, borderRadius: 999, border: `1px solid ${C.line}`, background: "transparent", color: C.sub, fontFamily: FONT, fontSize: 15, fontWeight: 600, cursor: "pointer" }}>
+        {label}<span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>⋯</span>
+      </button>
+      {open && (
+        <div ref={list} role="group" aria-label={ariaLabel || label} style={{ marginTop: 6, border: `1px solid ${C.line}`, borderRadius: 14, background: C.card, padding: 4 }}>
+          {live.map((it, i) => (
+            <React.Fragment key={i}>
+              {it.sep && i > 0 && <div aria-hidden="true" style={{ height: 1, background: C.line, margin: "4px 8px" }} />}
+              <button type="button" className="em-btn" disabled={it.disabled} onClick={() => { setOpen(false); it.on && it.on(); }}
+                style={{ display: "block", width: "100%", minHeight: 44, textAlign: "left", padding: "10px 14px", border: "none", borderRadius: 10, background: "none", color: it.disabled ? C.sub : C.ink, fontFamily: FONT, fontSize: 15, cursor: it.disabled ? "default" : "pointer", opacity: it.disabled ? 0.55 : 1 }}>{it.t}</button>
+            </React.Fragment>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 function TextBtn({ children, onClick, disabled, style, ariaLabel, tone = "accent" }) {
   const color = disabled ? C.line : tone === "sub" ? C.sub : tone === "bad" ? C.bad : C.accent;
   return (
@@ -1577,9 +1695,8 @@ function HomeHero({ d, user, onOpen, onAssign, onStudy, onCode }) {
   let title, sub, go;
   if (d === null) { title = `안녕하세요, ${user.name} 👋`; sub = "오늘 할 일을 불러오는 중…"; go = null; }
   else if (next) { const dl = assignDeadline(next); const dd = dDayLabel(dl, now); title = dd ? `${next.title} ${dd}` : `${next.title} 기한 지남`; sub = `${fmtDateTime(dl)} 마감 · 눌러서 바로 풀기`; go = () => onOpen(next.code); }
-  else if (todo.length) { title = `풀어야 할 시험 ${todo.length}개`; sub = "마감은 없지만 미리 끝내 두면 마음이 편해요."; go = onAssign; }
   else if (d.pending) { title = `확인 질문 ${d.pending}개가 기다려요`; sub = "오답노트에서 답해 주면 다음 처리 때 반영됩니다."; go = onStudy; }
-  else { title = `안녕하세요, ${user.name} 👋`; sub = "오늘도 화이팅! 코드를 넣거나 새 시험지를 만들어 보세요."; go = onCode; }
+  else { title = `안녕하세요, ${user.name} 👋`; sub = todo.length ? "'풀어야 할 시험'에서 골라 풀어 보세요." : "코드를 넣어 풀거나 새 시험지를 만들어 보세요."; go = todo.length ? onAssign : onCode; }
   return (
     <button className="em-btn em-hero" onClick={go || undefined} disabled={!go} aria-label={`${title}. ${sub}`}
       style={{ position: "relative", overflow: "hidden", width: "100%", textAlign: "left", border: "none", borderRadius: 20, padding: "18px 22px", margin: "0 0 18px", color: "#fff", background: "linear-gradient(120deg,#0066CC,#4A9EFF)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, cursor: go ? "pointer" : "default", fontFamily: FONT, boxShadow: "0 8px 24px rgba(0,102,204,.18)" }}>
@@ -1626,7 +1743,7 @@ function useHomeData(user, mode) {
       const ov = rv ? aggregateResults(rv.items, rv.quizzes, rv.notes).overall : null;   // 과목별 정답률과 같은 계산(사이트 기록 + 시험지 전체 오답노트)
       const avg = ov ? ov.pct : null;
       const ws = sh && sh.ok ? sh.worksheets : null;
-      const mine = asg && asg.ok ? asg.mine : [];
+      const mine = asg && asg.ok ? asg.mine : [];   // 휴지통 시험지는 홈·풀기 목록과 개수·완료율에서 뺀다(배정 행은 그대로, 2026-12-10 시험지UI 1-2)
       homeCache = {
         uid: user.id, err: !res.ok, latest: items[0] || null, avg, count: rv ? rv.items.length : 0,
         shOn, repOn: user.role === "admin" || !!user.repOn, pending: ws ? ws.reduce((s, w) => s + (w.pending || 0), 0) : 0, shErr: sh && !sh.ok ? sh.error : null,
@@ -1652,7 +1769,7 @@ function HomeStats({ d, onMyResults, onStudy, onAssign, onRefresh }) {
       <StatCard label="평균 정답률" value={L ? "…" : d.avg == null ? "—" : `${d.avg}%`} sub={L ? "" : `${d.count}회 응시`} pct={d && d.avg} tone="good" onClick={onMyResults} />
       <StatCard label="완료율" value={L ? "…" : d.asgTotal ? `${asgPct}%` : "—"} sub={L ? "" : d.asgTotal ? `배정 ${d.asgTotal}개 중 ${d.asgDone}개 완료` : "배정된 시험 없음"} pct={asgPct} tone="accent" onClick={onAssign} />
       {/* 네 번째 칸: 오답노트를 쓰면 확인 질문(답할 게 있을 때만 경고색), 아니면 분석 리포트 */}
-      {L || d.shOn
+      {L || (d.shOn && (d.pending || d.processing || d.shErr))   /* 확인 질문 0개·처리 중 0개면 그 칸은 숨기고 분석 리포트 칸(시험지UI 5-1) */
         ? <StatCard label="확인 질문" value={L ? "…" : `${d.pending || 0}개`} sub={L ? "" : d.shErr ? "목록을 불러오지 못함" : d.processing ? `처리 중 ${d.processing}개` : d.pending ? "답을 기다리는 질문" : "기다리는 질문 없음"} pct={d && d.pending ? 100 : 0} tone={d && d.pending ? "warn" : "accent"} onClick={onStudy} />
         : <StatCard label="분석 리포트" value={!d.repOn ? "—" : d.rep ? (repNew ? "새 리포트" : fmtDate(d.rep.updatedAt)) : "없음"} sub={!d.repOn ? "리포트 권한 없음" : d.rep ? `기록 ${d.rep.basis}회 기준` : "분석 리포트에서 요청"} pct={d.rep ? 100 : 0} tone="accent" onClick={onMyResults} />}
       {d && d.err && <p style={{ gridColumn: "1 / -1", fontSize: 13.5, color: C.bad, margin: 0, display: "flex", alignItems: "center", gap: 4 }}>기록을 불러오지 못했습니다. {onRefresh && <TextBtn onClick={onRefresh} style={{ fontSize: 13.5 }}>다시 시도</TextBtn>}</p>}
@@ -1674,7 +1791,7 @@ const NAV_ICON = {
 function NavIcon({ name }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{NAV_ICON[name]}</svg>;
 }
-function NavBar({ screen, role, go, onAccount, user, badge }) {
+function NavBar({ screen, role, go, onAccount, user, badge, trashBadge }) {
   const items = [
     { k: "home", t: "홈", i: "home" },
     { k: "list", t: "시험지", i: "doc" },
@@ -1694,6 +1811,7 @@ function NavBar({ screen, role, go, onAccount, user, badge }) {
           <span style={{ position: "relative", display: "inline-flex" }}>
             <NavIcon name={it.i} />
             {it.k === "home" && badge > 0 && <span className="em-nav-dot" aria-label={`새 알림 ${badge}개`}>{badge > 9 ? "9+" : badge}</span>}
+            {it.k === "list" && trashBadge > 0 && <span className="em-nav-dot warn" role="img" aria-label={`7일 안에 영구 삭제될 시험지 ${trashBadge}개`} title={`7일 안에 영구 삭제될 시험지 ${trashBadge}개(휴지통)`}>{trashBadge > 9 ? "9+" : trashBadge}</span>}
           </span>
           <span>{it.t}</span>
         </button>
@@ -1947,16 +2065,18 @@ function NoteList({ notes, onOpen, onSeenAll }) {
 }
 
 /* ── 홈: 풀어야 할 시험(배정) ─────────────────── */
-function AssignList({ d, onOpen }) {
+/* limit 을 주면(홈) 풀기 화면과 같은 데이터·순서의 앞 limit 개만 + "더 보기"(onMore = 풀기 화면). 완료한 것 보기는 풀기 화면에서 */
+function AssignList({ d, onOpen, limit, onMore }) {
   const [showDone, setShowDone] = useState(false);
   const all = (d && d.assigns) || [];
   const todo = all.filter((a) => !a.done), done = all.filter((a) => a.done);
-  const rows = showDone ? all : todo;
+  const full = showDone ? all : todo;
+  const rows = limit ? todo.slice(0, limit) : full;
   return (
     <div className="em-assign" style={{ marginBottom: 22 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
-        <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: C.inkMid }}>풀어야 할 시험</h3>
-        {done.length > 0 && <TextBtn tone="sub" onClick={() => setShowDone((v) => !v)} style={{ fontSize: 13 }}>{showDone ? "완료한 것 숨기기" : `완료 ${done.length}개 보기`}</TextBtn>}
+        <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: C.inkMid }}>풀어야 할 시험{d && todo.length ? ` ${todo.length}개` : ""}</h3>
+        {!limit && done.length > 0 && <TextBtn tone="sub" onClick={() => setShowDone((v) => !v)} style={{ fontSize: 13 }}>{showDone ? "완료한 것 숨기기" : `완료 ${done.length}개 보기`}</TextBtn>}
       </div>
       {d === null && <p style={{ color: C.sub, fontSize: 14, margin: 0 }}>불러오는 중…</p>}
       {d && rows.length === 0 && <p style={{ color: C.sub, fontSize: 14, margin: 0, lineHeight: 1.5 }}>{all.length ? "배정된 시험을 모두 풀었습니다." : "배정된 시험이 없습니다. 선생님이 배정하면 여기에 나타납니다."}</p>}
@@ -1970,7 +2090,7 @@ function AssignList({ d, onOpen }) {
                 <SubjThumb subject={a.subject} size={46} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 15.5, fontWeight: 700, color: C.ink, overflowWrap: "anywhere" }}>{a.title || a.code}</div>
-                  <div style={{ marginTop: 4 }}><Badge tone={st.tone}>{st.t}</Badge></div>
+                  {st.t && <div style={{ marginTop: 4 }}><Badge tone={st.tone}>{st.t}</Badge></div>}
                   <div style={{ fontSize: 13, color: C.sub, marginTop: 3 }}>
                     {a.owner ? `${a.owner} 출제 · ` : ""}{a.subject ? `${a.subject} · ` : ""}문제 {a.questions || 0}개{a.timeLimit ? ` · ${a.timeLimit}분` : ""} · 코드 {a.code}
                   </div>
@@ -1981,12 +2101,36 @@ function AssignList({ d, onOpen }) {
           );
         })}
       </div>
+      {limit && onMore && todo.length > limit && <div style={{ marginTop: 8 }}><TextBtn onClick={onMore} style={{ fontSize: 14 }}>{`더 보기 (${todo.length - limit}개 더)`}</TextBtn></div>}
+    </div>
+  );
+}
+
+/* 홈: 7일 안 자동 정리(휴지통으로 옮김) 예고 한 줄(펼치면 제목·예정일). 대상이 없으면 아무것도 안 보인다 */
+function CleanupNotice({ soon, onList }) {
+  const [open, setOpen] = useState(false);
+  const a = soon.trash.length;   // 휴지통 안의 영구 삭제 예고는 TrashSoonBanner(삭제 예정 알림 1단계)가 맡는다
+  if (!a) return null;
+  const now = Date.now();
+  return (
+    <div className="em-cleanup" style={{ margin: "0 0 16px", border: `1px solid ${C.warnLine}`, background: C.warnSoft, borderRadius: 14 }}>
+      <button type="button" className="em-btn" aria-expanded={open} onClick={() => setOpen((v) => !v)}
+        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", minHeight: 44, textAlign: "left", padding: "10px 14px", background: "none", border: "none", color: C.warn, fontFamily: FONT, fontSize: 14.5, fontWeight: 700, cursor: "pointer" }}>
+        <span aria-hidden="true">⚠</span><span style={{ flex: 1, minWidth: 0 }}>7일 안에 휴지통으로 갈 시험지 {a}개</span><span style={{ fontSize: 13, fontWeight: 600 }}>{open ? "접기" : "자세히"}</span>
+      </button>
+      {open && (
+        <div style={{ padding: "0 14px 12px", fontSize: 14, color: C.inkMid, lineHeight: 1.6 }}>
+          {soon.trash.map((x) => <div key={"t" + x.id} style={{ overflowWrap: "anywhere" }}>{x.title} · <span style={{ color: C.warn }}>{cleanWhen(x.at, now, "휴지통으로")}</span></div>)}
+          <div style={{ fontSize: 13, color: C.sub, marginTop: 6 }}>고쳐서 저장하거나 공유 코드로 한 번 열면 30일이 다시 늘어나요. 휴지통에 간 것은 시험지 목록의 '휴지통'에서 되살릴 수 있어요.</div>
+          {onList && <TextBtn onClick={onList} style={{ fontSize: 14, marginTop: 4 }}>시험지 목록 열기</TextBtn>}
+        </div>
+      )}
     </div>
   );
 }
 
 /* ── 화면: 홈 ────────────────────────────────── */
-function HomeScreen({ exams, recent, onNew, onList, onCode, onStudy, onOpenRecent, onSettings, mode, toast, user, onAdmin, onStudents, onMyResults, onAccount, notes, onOpenNote, onSeenAll }) {
+function HomeScreen({ exams, recent, onNew, onList, onCode, onStudy, onOpenRecent, onSettings, mode, toast, user, onAdmin, onStudents, onMyResults, onAccount, notes, onOpenNote, onSeenAll, cleanup, trashSoon, onTrash }) {
   const role = (user && user.role) || "admin";
   const [d, refreshHome] = useHomeData(user, mode);
   const items = [];
@@ -1994,7 +2138,7 @@ function HomeScreen({ exams, recent, onNew, onList, onCode, onStudy, onOpenRecen
   const allow = (k) => !server || can(user, k);
   /* 메뉴(하단 탭·옆 메뉴)에 이미 있는 화면은 다시 보여 주지 않는다: 새 시험지는 항상, 오답노트·내 학생·관리자는 휴대폰(하단 탭에 없음)에서만 */
   const hasNav = !!user;   // 로그인하면 메뉴가 보인다(App 의 navOn)
-  if (allow("gen")) items.push({ t: "새 시험지 만들기", d: "AI로 문제를 만들거나 직접 입력합니다.", go: onNew, wide: true });
+  const canNew = allow("gen");   // 새 시험지 만들기는 맨 위 주요 버튼(시험지UI 5-1)
   if (!hasNav) {
     items.push({ t: "시험지", d: exams.length ? `저장된 시험지 ${exams.length}개` : "아직 저장된 시험지가 없습니다.", go: onList });
     items.push({ t: "풀기", d: "받은 코드로 문제 풀기", go: onCode });
@@ -2004,7 +2148,7 @@ function HomeScreen({ exams, recent, onNew, onList, onCode, onStudy, onOpenRecen
   if (role !== "student") items.push({ t: "내 학생", d: "결과·리포트 보기", go: onStudents, mOnly: hasNav });
   if (role === "admin" || (server && isLite(user))) items.push({ t: "관리자", d: role === "admin" ? "계정·기록·알림" : "계정·기록 열람", go: onAdmin, mOnly: hasNav });
   const scrollAssign = () => { const el = [...document.querySelectorAll(".em-assign")].find((x) => x.offsetParent !== null); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
-  const assignEl = server ? <AssignList d={d} onOpen={onOpenRecent} /> : null;
+  const assignEl = server ? <AssignList d={d} onOpen={onOpenRecent} limit={3} onMore={onCode} /> : null;
   const recentEl = recent.length > 0 ? (
     <>
       <h3 style={{ fontSize: 16, fontWeight: 700, margin: "0 0 10px", color: C.inkMid }}>최근 푼 시험지</h3>
@@ -2035,13 +2179,15 @@ function HomeScreen({ exams, recent, onNew, onList, onCode, onStudy, onOpenRecen
               </div>
             )}
           </div>
-          <p style={{ fontSize: 16.5, lineHeight: 1.6, color: C.sub, margin: "0 0 6px" }}>문제를 만들어 코드로 나누고, 푼 사람은 바로 채점 결과를 봅니다.</p>
-          <div style={{ height: 1, background: C.line, margin: "22px 0 20px" }} />
+          {canNew && <button className="em-btn em-new-top" onClick={onNew}>+ 새 시험지 만들기</button>}
+          <div style={{ height: 1, background: C.line, margin: "18px 0 20px" }} />
+          {server && <TrashSoonBanner soon={trashSoon} onOpen={onTrash} />}
+          {server && cleanup && <CleanupNotice soon={cleanupSoon(cleanup, exams, user && user.id, Date.now())} onList={onList} />}
           {server && <HomeHero d={d} user={user} onOpen={onOpenRecent} onAssign={scrollAssign} onStudy={onStudy} onCode={onCode} />}
           {server && <NoteList notes={notes || []} onOpen={onOpenNote} onSeenAll={onSeenAll} />}
           {server && <HomeStats d={d} onMyResults={onMyResults} onStudy={onStudy} onAssign={scrollAssign} onRefresh={refreshHome} />}
           {server && <div className="em-only-m">{assignEl}</div>}
-          <div className="em-quick">
+          {items.length > 0 && <div className="em-quick">
             {items.map((it) => (
               <button key={it.t} className={"em-btn em-row" + (it.wide ? " em-quick-wide" : "") + (it.mOnly ? " em-only-m" : "")} onClick={it.go}
                 style={{ textAlign: "left", background: it.wide ? C.accentSoft : C.card, border: `1px solid ${it.wide ? C.accent : C.line}`, borderRadius: 16, padding: "14px 16px", cursor: "pointer", fontFamily: FONT, boxShadow: C.shadow }}>
@@ -2049,7 +2195,7 @@ function HomeScreen({ exams, recent, onNew, onList, onCode, onStudy, onOpenRecen
                 <div style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.45 }}>{it.d}</div>
               </button>
             ))}
-          </div>
+          </div>}
           {recentEl && <div className="em-only-m" style={{ marginTop: 28 }}>{recentEl}</div>}
           <p style={{ fontSize: 12.5, color: C.sub, textAlign: "center", marginTop: 34, lineHeight: 1.6 }}>
             <a href="help.html" target="_blank" rel="noopener" style={{ color: C.sub }}>사용 설명서</a>
@@ -2067,33 +2213,84 @@ function HomeScreen({ exams, recent, onNew, onList, onCode, onStudy, onOpenRecen
 }
 
 /* ── 화면: 내 시험지 목록 ────────────────────── */
-/* 휴지통: 1달 동안 쓰지 않았거나 배정 마감 뒤 정리 기한이 지난 시험지. 30일 안에 되살릴 수 있다 */
-function TrashModal({ onClose, onRestored, flash }) {
-  const [items, setItems] = useState(null);
-  const load = async () => { const r = await remote().examTrashList(); if (!r.ok) { flash(errMsg(r)); setItems([]); return; } setItems(r.items || []); };
-  useEffect(() => { load(); }, []);
-  const restore = async (it) => { const r = await remote().examRestore(it.id); if (!r.ok) return flash(errMsg(r)); flash(`"${it.title || "제목 없음"}"을(를) 되살렸습니다.`); load(); onRestored && onRestored(); };
+/* 휴지통: 1달 동안 쓰지 않았거나 배정 마감 뒤 정리 기한이 지난 시험지. 30일 안에 되살릴 수 있다.
+   2026-12-10 삭제 예정 알림 1단계: 줄마다 영구 삭제 날짜(KST)·남은 일수(글자+색), 삭제 빠른 순, 여러 개 골라 되살리기.
+   목록(items)·다시 불러오기는 App 이 가진다(메뉴 배지·홈 안내와 같은 값) */
+function TrashModal({ items, failed, onRetry, onClose, onRestore, busy }) {   // onRestore(목록, 보관?) → 실패한 id
+  const now = Date.now();
+  const list = useMemo(() => (items || []).slice().sort((a, b) => (a.purgeAt || 9e15) - (b.purgeAt || 9e15) || (a.title || "").localeCompare(b.title || "")), [items]);
+  const [sel, setSel] = useState(() => new Set());
+  const picked = list.filter((it) => sel.has(it.id));
+  const allOn = list.length > 0 && picked.length === list.length;
+  const toggle = (id) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  // 시도한 것만 고른 목록에서 빼고 실패한 것은 다시 넣는다(한 줄 '되살리기'가 다른 줄의 체크를 풀지 않게)
+  const go = async (arr, keep) => { if (busy || !arr.length) return; const left = new Set((await onRestore(arr, keep)) || []); const tried = new Set(arr.map((x) => x.id)); setSel((s) => new Set([...s].filter((id) => !tried.has(id) || left.has(id)))); };
+  const boxStyle = { width: 22, height: 22, margin: 0, accentColor: "var(--em-accent)", cursor: "pointer", flex: "0 0 auto" };
   return (
-    <Modal title="휴지통" onClose={onClose}>
-      <p style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.55, margin: "0 0 12px" }}>한 달 동안 쓰지 않았거나 배정 마감 뒤 정리 기한이 지난 시험지가 여기로 옵니다. 30일이 지나면 완전히 지워지고(응시 기록은 남음), 그 전에는 되살릴 수 있습니다. 휴지통에 있는 동안에는 공유 코드로 풀 수 없습니다.</p>
-      {items === null && <p style={{ color: C.sub }}>불러오는 중…</p>}
+    <Modal title="휴지통" onClose={onClose} wide>
+      <p style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.55, margin: "0 0 12px" }}>지운 시험지와, 한 달 동안 쓰지 않았거나 배정 마감 뒤 정리 기한이 지난 시험지가 여기로 옵니다. 휴지통에 들어온 지 30일이 지나고, 삭제 예정 알림을 본 날부터 7일이 지나야 영구 삭제됩니다(알림을 못 봤으면 지우지 않음, 응시 기록은 남음). 그 전에는 되살릴 수 있고, "되살리고 보관"하면 자동 정리에서 빠집니다. 휴지통에 있는 동안에는 공유 코드로 풀 수 없습니다. 날짜는 한국 시간 기준입니다.</p>
+      {items === null && !failed && <p style={{ color: C.sub }}>불러오는 중…</p>}
+      {failed && <p style={{ color: C.bad, fontSize: 14.5, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>휴지통 목록을 불러오지 못했습니다. <TextBtn onClick={onRetry} style={{ fontSize: 14.5, minHeight: 44 }}>다시 시도</TextBtn></p>}
       {items && items.length === 0 && <p style={{ color: C.sub, fontSize: 14.5 }}>휴지통이 비어 있습니다.</p>}
-      <div style={{ display: "grid", gap: 6, marginBottom: 14 }}>
-        {(items || []).map((it) => (
-          <div key={it.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: C.lineSoft, borderRadius: 12 }}>
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "block", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.title || "제목 없음"}</span>
-              <span style={{ display: "block", fontSize: 12.5, color: C.sub }}>{it.code ? `코드 ${it.code} · ` : ""}{it.purgeAt ? `${fmtDate(it.purgeAt)} 완전 삭제` : ""}</span>
-            </span>
-            <Btn kind="soft" onClick={() => restore(it)} style={{ width: "auto", padding: "8px 14px", fontSize: 14 }}>되살리기</Btn>
-          </div>
-        ))}
+      {list.length > 0 && (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", margin: "0 0 10px" }}>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 8, minHeight: 44, fontSize: 14, fontWeight: 600, cursor: "pointer", padding: "0 4px" }}>
+            <input type="checkbox" checked={allOn} disabled={busy} onChange={() => setSel(allOn ? new Set() : new Set(list.map((x) => x.id)))} style={boxStyle} />
+            전체 선택
+          </label>
+          <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap", marginLeft: "auto" }}>
+            <Btn kind="soft" disabled={busy || !picked.length} onClick={() => go(picked, true)} ariaLabel={picked.length ? `선택한 ${picked.length}개 되살리고 보관` : "골라서 되살리고 보관"} style={{ width: "auto", padding: "9px 14px", fontSize: 14, minHeight: 44 }}>되살리고 보관</Btn>
+            <Btn kind="primary" disabled={busy || !picked.length} onClick={() => go(picked)} style={{ width: "auto", padding: "9px 16px", fontSize: 14, minHeight: 44 }}>
+              {busy ? "되살리는 중…" : picked.length ? `선택한 ${picked.length}개 되살리기` : "골라서 되살리기"}
+            </Btn>
+          </span>
+        </div>
+      )}
+      <div className="em-trash-list" style={{ display: "grid", gap: 6, marginBottom: 14 }}>
+        {list.map((it) => {
+          const tag = it.purgeAt ? purgeTag(it.purgeAt, now) : null;
+          const blank = isBlankDraft(it);
+          const on = sel.has(it.id);
+          return (
+            <div key={it.id} className="em-trash-row" style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 8px 8px 4px", background: on ? C.accentSoft : C.lineSoft, borderRadius: 12, border: `1px solid ${on ? C.accent : "transparent"}` }}>
+              <label style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 40, minHeight: 44, cursor: "pointer", flex: "0 0 auto" }}>
+                <input type="checkbox" checked={on} disabled={busy} onChange={() => toggle(it.id)} aria-label={`${it.title || "제목 없음"} 고르기`} style={boxStyle} />
+              </label>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontWeight: 700, overflowWrap: "anywhere", lineHeight: 1.35 }}>{it.title || "제목 없음"}</span>
+                <span style={{ display: "flex", alignItems: "center", gap: "3px 6px", flexWrap: "wrap", marginTop: 3, fontSize: 12.5, color: C.sub }}>
+                  {tag && <span className={"em-chip " + tag.tone}>{tag.t}</span>}
+                  {it.purgeAt ? <span style={{ whiteSpace: "nowrap" }} title={it.seen === false ? "삭제 예정 알림을 본 날부터 7일은 지우지 않아 더 늦어질 수 있어요" : undefined}>{purgeWhen(it)} 영구 삭제</span> : null}
+                  {it.code ? <span style={{ whiteSpace: "nowrap" }}>코드 {it.code}</span> : null}
+                  {blank && <span className="em-chip neutral" title="제목이 없고 문항이 1개 이하라 알림 개수에서 뺍니다">빈 초안</span>}
+                </span>
+              </span>
+              <Btn kind="soft" disabled={busy} onClick={() => go([it])} ariaLabel={`${it.title || "제목 없음"} 되살리기`} style={{ width: "auto", padding: "8px 11px", fontSize: 14, flex: "0 0 auto", minHeight: 44 }}>되살리기</Btn>
+            </div>
+          );
+        })}
       </div>
       <Btn kind="ghost" onClick={onClose}>닫기</Btn>
     </Modal>
   );
 }
-function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onExportAll, onBack, toast, user, flash, onReload, genOf, onGenCancel, onGenRetry, onGenDismiss }) {
+
+/* 홈 안내 한 줄: 내 시험지 중 7일 안에 영구 삭제될 것(빈 초안 제외) */
+function TrashSoonBanner({ soon, onOpen }) {
+  if (!soon || !soon.length) return null;
+  const first = Math.min(...soon.map((x) => x.purgeAt));
+  const d = purgeDaysLeft(first);
+  const when = d <= 0 ? "오늘" : d === 1 ? `내일(${fmtKDay(first)})` : fmtKDay(first);
+  return (
+    <div role="status" className="em-trash-banner" style={{ display: "flex", alignItems: "center", gap: "4px 10px", flexWrap: "wrap", padding: "10px 14px", margin: "0 0 16px", borderRadius: 14, background: C.warnSoft, border: `1px solid ${C.warnLine}`, fontSize: 14.5, lineHeight: 1.5, color: C.ink }}>
+      <span className={"em-chip " + (d <= 1 ? "bad" : "warn")} aria-hidden="true">삭제 예정</span>
+      <span style={{ flex: "1 1 200px", minWidth: 0 }}>휴지통의 시험지 <b>{soon.length}개</b>가 7일 안에 영구 삭제돼요. 가장 빠른 건 <b>{when}</b>.</span>
+      <TextBtn onClick={onOpen} style={{ fontSize: 14.5, minHeight: 44 }}>휴지통 보기</TextBtn>
+    </div>
+  );
+}
+function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onExportAll, onBack, toast, user, flash, onReload, genOf, onGenCancel, onGenRetry, onGenDismiss, onTrash, trashSoonN, cleanup, onKeep }) {
+  const autoSoon = useMemo(() => Object.fromEntries(cleanupSoon(cleanup, exams, user && user.id, Date.now()).trash.map((x) => [x.id, x.at])), [cleanup, exams, user]);   // 7일 안 휴지통으로 옮겨질 예정(시험지UI 1-1)
   const [confirmId, setConfirmId] = useState(null);
   const [cancelId, setCancelId] = useState(null);   // '발주 취소' 확인
   const gens = useMemo(() => Object.fromEntries(exams.map((e) => [e.id, genOf ? genOf(e) : null])), [exams, genOf]);
@@ -2101,9 +2298,9 @@ function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onE
   const [, setTick] = useState(0);   // 생성 중 '지난 시간'을 30초마다 다시 그림
   useEffect(() => { if (!anyBusy) return; const id = setInterval(() => setTick((t) => t + 1), 30000); return () => clearInterval(id); }, [anyBusy]);
   const since = (t) => { const m = Math.max(0, Math.floor((Date.now() - t) / 60000)); return m < 1 ? "방금 시작" : m < 60 ? `${m}분째` : `${Math.floor(m / 60)}시간 ${m % 60}분째`; };
-  const [trashOpen, setTrashOpen] = useState(false);
   const [assign, setAssign] = useState(null);
   const canAssign = remote().kind === "server" && user && user.role !== "student";
+  const toTrash = remote().kind === "server" && !!user;   // 서버 계정: '삭제'는 휴지통으로(응시 기록 보존, 2026-12-11). 이 브라우저 저장(로컬)은 그대로 바로 삭제
   const staleMap = useMemo(() => Object.fromEntries(exams.map((e) => [e.id, !!(e.code && e.sharedHash !== hashOf(e))])), [exams]);   // 매 렌더마다 시험지 수만큼 직렬화하지 않게
   return (
     <Shell back="홈으로" backTo={onBack} toast={toast}>
@@ -2112,10 +2309,9 @@ function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onE
         <div style={{ display: "flex", gap: 2 }}>
           <TextBtn onClick={onImport}>가져오기</TextBtn>
           {exams.length > 0 && <TextBtn onClick={onExportAll}>내보내기</TextBtn>}
-          {remote().kind === "server" && user && <TextBtn tone="sub" onClick={() => setTrashOpen(true)}>휴지통</TextBtn>}
+          {remote().kind === "server" && user && onTrash && <TextBtn tone={trashSoonN ? "accent" : "sub"} onClick={onTrash} ariaLabel={trashSoonN ? `휴지통, 7일 안에 영구 삭제될 시험지 ${trashSoonN}개` : "휴지통"}>휴지통{trashSoonN ? <span className="em-chip warn" style={{ marginLeft: 6 }} aria-hidden="true">{trashSoonN > 9 ? "9+" : trashSoonN}</span> : null}</TextBtn>}
         </div>
       </div>
-      {trashOpen && <TrashModal onClose={() => setTrashOpen(false)} onRestored={onReload} flash={flash} />}
       <div style={{ marginBottom: 16 }}><Btn onClick={onNew}>새 시험지 만들기</Btn></div>
       {exams.length === 0 ? (
         <Card>
@@ -2142,6 +2338,8 @@ function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onE
                         {e.code && <Badge tone={stale ? "warn" : "good"}>{stale ? `코드 ${e.code} · 다시 공유 필요` : `코드 ${e.code}`}</Badge>}
                         {busy && <Badge tone="warn"><span className="em-gen-dot" aria-hidden="true" />생성 중 · {since(job.createdAt)}</Badge>}
                         {g && g.st === "fail" && <Badge tone="bad">생성 실패</Badge>}
+                        {e.keep && <Badge tone="accent">보관 중</Badge>}
+                        {!e.keep && autoSoon[e.id] && <Badge tone="warn">{`⚠ ${cleanWhen(autoSoon[e.id], Date.now(), "휴지통으로")}`}</Badge>}
                         {g && g.st === "new" && <Badge tone="good">새로 만들어짐{e.gen && e.gen.n ? ` · ${e.gen.n}문항` : ""}</Badge>}
                       </div>
                       {g && g.st === "fail" && job && job.error && <div style={{ fontSize: 12.5, color: C.bad, marginTop: 3, lineHeight: 1.45 }}>{job.error}</div>}
@@ -2157,8 +2355,8 @@ function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onE
                     </>
                   ) : confirming ? (
                     <>
-                      <span style={{ fontSize: 13.5, color: C.bad, marginRight: 4 }}>정말 삭제할까요?{e.code ? " 공유 코드도 사라집니다." : ""}</span>
-                      <TextBtn tone="bad" onClick={() => { setConfirmId(null); onDelete(e.id); }}>삭제</TextBtn>
+                      <span style={{ fontSize: 13.5, color: C.bad, marginRight: 4 }}>{toTrash ? `휴지통으로 옮길까요? 30일 안에는 되살릴 수 있고 응시 기록은 남습니다.${e.keep ? " 보관은 풀립니다." : ""}${e.code ? " 휴지통에 있는 동안 공유 코드로는 풀 수 없습니다." : ""}` : `정말 삭제할까요?${e.code ? " 공유 코드도 사라집니다." : ""}`}</span>
+                      <TextBtn tone="bad" onClick={() => { setConfirmId(null); onDelete(e.id); }}>{toTrash ? "휴지통으로" : "삭제"}</TextBtn>
                       <TextBtn tone="sub" onClick={() => setConfirmId(null)}>취소</TextBtn>
                     </>
                   ) : (
@@ -2169,6 +2367,7 @@ function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onE
                       {!busy && <TextBtn onClick={() => onOpen(e.id)}>편집</TextBtn>}
                       {!lockAll && <TextBtn onClick={() => onDuplicate(e.id)}>복제</TextBtn>}
                       {canAssign && e.code && <TextBtn onClick={() => setAssign(e)}>배정</TextBtn>}
+                      {toTrash && onKeep && <TextBtn tone="sub" onClick={() => onKeep(e, !e.keep)} ariaLabel={e.keep ? `${e.title || "제목 없음"} 보관 풀기` : `${e.title || "제목 없음"} 보관(자동 정리 안 함)`}>{e.keep ? "보관 풀기" : "보관"}</TextBtn>}
                       <TextBtn tone="sub" onClick={() => setConfirmId(e.id)}>삭제</TextBtn>
                     </>
                   )}
@@ -2213,12 +2412,17 @@ function itemStats(exam, items) {
 }
 function ItemAnalysis({ exam, items, reports }) {
   const rows = useMemo(() => itemStats(exam, items), [exam, items]);
-  if (!rows.length) return null;
+  const [help, setHelp] = useState(false);
+  if (!rows.length || !items.length) return null;   // 학생 응시 0명이면 "0명 응답" 줄을 늘어놓지 않는다(시험지UI 4-5)
   const nums = qNums((exam && exam.questions) || []);
   return (
     <div style={{ marginBottom: 14 }}>
-      <div style={{ fontSize: 15, fontWeight: 800, margin: "4px 0 4px" }}>문항 분석</div>
-      <p style={{ fontSize: 13, color: C.sub, lineHeight: 1.55, margin: "0 0 8px" }}>정답률이 낮은 문항은 다시 설명하거나 문항을 고쳐 보세요. 변별도는 점수 상위 27%와 하위 27%의 정답률 차이입니다(0.3 이상 좋음, 6명 이상일 때 표시).</p>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, margin: "4px 0 4px" }}>
+        <span style={{ fontSize: 15, fontWeight: 800 }}>문항 분석</span>
+        <button type="button" className="em-btn" aria-label="문항 분석 도움말" aria-expanded={help} onClick={() => setHelp((v) => !v)}
+          style={{ width: 28, height: 28, borderRadius: 999, border: `1px solid ${C.line}`, background: help ? C.accentSoft : "none", color: C.sub, fontFamily: FONT, fontSize: 14, fontWeight: 800, cursor: "pointer", padding: 0 }}>?</button>
+      </div>
+      {help && <p style={{ fontSize: 13, color: C.sub, lineHeight: 1.55, margin: "0 0 8px" }}>정답률이 낮은 문항은 다시 설명하거나 문항을 고쳐 보세요. 변별도는 점수 상위 27%와 하위 27%의 정답률 차이입니다(0.3 이상 좋음, 6명 이상일 때 표시).</p>}
       <div style={{ display: "grid", gap: 4 }}>
         {rows.map((r) => {
           const pct = r.rate == null ? null : Math.round(r.rate * 100);
@@ -2275,11 +2479,13 @@ function ResultsModal({ code, ownerKey, onClose, flash, exam }) {
   const [items, setItems] = useState(null);
   const [reports, setReports] = useState({});
   const [busy, setBusy] = useState(false);
+  const [loadErr, setLoadErr] = useState(false);   // 못 불러왔을 때 '응시 없음'으로 보이지 않게
 
   const load = async () => {
     setBusy(true);
     const r = await remote().results(code, ownerKey);
     if (!r.ok) flash(errMsg(r));
+    setLoadErr(!r.ok);
     setItems(r.ok && Array.isArray(r.items) ? r.items : []);
     setReports(r.ok && r.reports ? r.reports : {});
     setBusy(false);
@@ -2307,14 +2513,20 @@ function ResultsModal({ code, ownerKey, onClose, flash, exam }) {
     <Modal title={`응시 기록 · ${code}`} onClose={onClose} wide>
       {items === null ? (
         <p style={{ color: C.sub, fontSize: 15 }}>불러오는 중…</p>
+      ) : loadErr ? (
+        <div style={{ margin: "0 0 14px" }}>
+          <p style={{ color: C.sub, fontSize: 15, lineHeight: 1.6, margin: "0 0 10px" }}>응시 기록을 불러오지 못했어요.</p>
+          <Btn kind="soft" onClick={load} disabled={busy}>다시 불러오기</Btn>
+        </div>
       ) : items.length === 0 ? (
-        <p style={{ color: C.sub, fontSize: 15, lineHeight: 1.6, margin: "0 0 14px" }}>
-          아직 제출된 결과가 없습니다. 응시자가 문제를 제출하면 여기에 쌓입니다.
-        </p>
+        <div style={{ margin: "0 0 14px" }}>
+          <p style={{ color: C.sub, fontSize: 15, lineHeight: 1.6, margin: "0 0 10px" }}>아직 학생 응시가 없어요. 코드를 나눠 주면 제출한 결과가 여기에 쌓입니다.</p>
+          <Btn kind="primary" onClick={async () => flash((await copyText(code)) ? `코드 ${code}를 복사했어요.` : "복사가 안 돼요. 코드를 직접 적어 주세요.")}>{`공유 코드 ${code} 복사`}</Btn>
+        </div>
       ) : (
         <>
           <p style={{ fontSize: 14.5, color: C.sub, margin: "0 0 12px" }}>
-            {stu.length ? `${stu.length}명 응시 · 평균 ${avg}점` : "학생 응시 없음"}{staffN > 0 && ` · 선생님·관리자 ${staffN}명 응시(평균·문항 분석에서 뺌)`}
+            {stu.length ? `${stu.length}명 응시 · 평균 ${avg}점` : "아직 학생 응시가 없어요"}{staffN > 0 && ` · 선생님·관리자 ${staffN}명 응시(평균·문항 분석에서 뺌)`}
           </p>
           {exam && <ItemAnalysis exam={exam} items={stu} reports={reports} />}
           <div style={{ fontSize: 15, fontWeight: 800, margin: "4px 0 6px" }}>응시자</div>
@@ -2596,15 +2808,16 @@ function useObjectUrls(files) {
 /* ── 자료 파일 → 글자·쪽 사진 (AI 문제 만들기) ─────────
    PDF: 글자층 + 쪽마다 JPEG(고급 방식이 사진으로 읽음) / 워드(docx)·한글(hwpx)·파워포인트(pptx): 압축 안 XML 의 글자 / txt·md·csv: 그대로.
    옛 이진 형식(hwp·doc·ppt)은 브라우저에서 못 읽어 PDF 로 저장해 달라고 안내. 라이브러리(pdf.js·JSZip)는 그 파일을 고를 때만 불러온다 */
-const LIB_PDF = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
-const LIB_PDF_WORKER = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+// pdf.js 4.x 는 ES 모듈뿐이라 type=module 로 불러온다(4.10.38 legacy = 옛 아이패드·사파리용 빌드, 실행하면 window.pdfjsLib 를 만든다). 3.11.174 는 CVE-2024-4367(12-11 올림)
+const LIB_PDF = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.min.mjs";
+const LIB_PDF_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.worker.min.mjs";
 const LIB_ZIP = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
 const libLoading = {};
-function loadLib(src, globalName) {
+function loadLib(src, globalName, module) {
   if (window[globalName]) return Promise.resolve(window[globalName]);
   if (!libLoading[src]) libLoading[src] = new Promise((res, rej) => {
     const el = document.createElement("script");
-    el.src = src; el.async = true; el.crossOrigin = "anonymous";
+    el.src = src; el.async = true; el.crossOrigin = "anonymous"; if (module) el.type = "module";
     el.onload = () => (window[globalName] ? res(window[globalName]) : rej(new Error("lib")));
     el.onerror = () => { delete libLoading[src]; rej(new Error("lib")); };   // 다음에 다시 시도할 수 있게
     document.head.appendChild(el);
@@ -2629,9 +2842,9 @@ async function zipTexts(file, re, pTag, tTag) {
 }
 /* PDF: 글자는 전체 쪽(최대 80쪽), 쪽 사진은 maxImages 장까지(긴 변 1600px) */
 async function readPdf(file, maxImages) {
-  const lib = await loadLib(LIB_PDF, "pdfjsLib");
+  const lib = await loadLib(LIB_PDF, "pdfjsLib", true);
   lib.GlobalWorkerOptions.workerSrc = LIB_PDF_WORKER;
-  const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;   // 글꼴 경로를 eval 로 만들지 않음(CVE-2024-4367: 조작된 PDF 로 이 출처에서 스크립트 실행 → 로그인 토큰 탈취, 12-11)
   try {
     const n = Math.min(doc.numPages, PDF_MAX_PAGES), texts = [], images = [];
     for (let i = 1; i <= n; i++) {
@@ -3300,7 +3513,7 @@ function PaperEditor({ draft, setDraft, flash, aiOk, hist, freshIds }) {
   );
 }
 
-function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, onExport, flash, toast, genInit, genAuto, genFiles, onGenInitUsed, onPrint, genFresh, genWeak, onGenPrepare, onGenQueued }) {
+function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, onExport, flash, toast, genInit, genAuto, genFiles, onGenInitUsed, onPrint, genFresh, genWeak, onGenPrepare, onGenQueued, keepOn, onKeep }) {   // keepOn: null = 아직 서버에 없는 시험지(보관 칸 숨김)
   /* 방금 AI 가 넣은 문항 묶음(2026-12-05): 기본 생성은 이 화면에서, 고급 발주는 서버가 넣은 것(genFresh = exam.gen). 표시 + 실행 취소 한 번으로 통째로 빼기 */
   const [fresh, setFresh] = useState(() => (genFresh && genFresh.ids && genFresh.ids.length ? { ids: new Set(genFresh.ids), n: genFresh.n || genFresh.ids.length, dropped: genFresh.dropped || 0, server: true } : null));
   const [weakInit] = useState(!!genWeak);
@@ -3308,6 +3521,32 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
   const [shareCode, setShareCode] = useState(null);
   const [showProblems, setShowProblems] = useState(false);
   const [leaveAsk, setLeaveAsk] = useState(false);
+  /* 위쪽 고정 저장 바 + Ctrl+S·Cmd+S(2026-12-10 시험지UI 3-1). 저장은 지금 저장 함수(onSave) 그대로, 두 번 눌러도 한 번만(부모 savingRef) */
+  const [saveSt, setSaveSt] = useState("");   // "" | "saving" | "fail"
+  const savingNow = useRef(false);
+  const doSave = async () => {
+    if (savingNow.current) return false;   // 저장 중 다시 누르기·Ctrl+S 반복은 받지 않는다(새 시험지가 둘 생기지 않게)
+    savingNow.current = true; setSaveSt("saving");
+    let ok = false;
+    try { ok = await onSave(); } catch (e) { ok = false; }
+    savingNow.current = false; setSaveSt(ok ? "" : "fail");
+    return ok;
+  };
+  const keyRef = useRef(null);
+  keyRef.current = { busy, doSave };   // 리스너는 한 번만 달고 늘 최신 값(방금 친 글자까지)을 읽는다
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+      if (!(e.code === "KeyS" || String(e.key).toLowerCase() === "s")) return;   // 한글 입력 중엔 e.key 가 'ㄴ' 일 수 있어 e.code 로도
+      e.preventDefault();   // 브라우저 '페이지 저장' 창을 막는다(입력칸 안에서도)
+      if (e.repeat) return;
+      const k = keyRef.current;
+      if (!k || k.busy) return;
+      k.doSave();   // 변경이 없어 보여도 저장(변경 감지가 틀려도 저장되게, 버튼과 같음)
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
   const [resultsOpen, setResultsOpen] = useState(false);
   const [genOpen, setGenOpen] = useState(!!genInit || !!genAuto);
   const [manualMode] = useState(!!genAuto && !genInit);   // 새 시험지: 닫기 대신 "직접 문제 만들기"
@@ -3499,6 +3738,12 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
           <TextBtn tone="sub" onClick={() => setFresh(null)}>닫기</TextBtn>
         </div>
       )}
+      <div className="em-savebar">
+        <span role="status" style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, color: saveSt === "fail" ? C.bad : saveSt === "saving" ? C.sub : dirty ? C.warn : C.good, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {saveSt === "saving" ? "저장 중…" : saveSt === "fail" ? "저장 못 함 · 연결을 확인하고 다시 저장해 주세요" : dirty ? "● 저장 안 된 변경 있음" : "✓ 저장됨"}
+        </span>
+        <Btn onClick={doSave} disabled={busy || saveSt === "saving"} style={{ width: "auto", flex: "0 0 auto", padding: "9px 18px", fontSize: 15, minHeight: 40 }}>{saveSt === "saving" ? "저장 중…" : "저장하기"}</Btn>
+      </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
         <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
           {draft.code ? (
@@ -3506,7 +3751,6 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
           ) : (
             <Badge>{draft.autoShare ? "저장하면 공유 코드가 생겨요" : "아직 공유 안 함"}</Badge>
           )}
-          {dirty && <Badge tone="warn">저장 안 됨</Badge>}
         </div>
         <div style={{ display: "flex", gap: 2 }}>
           {(genAvail || remote().kind === "server") && <TextBtn onClick={() => setGenOpen(true)}>AI로 문제 만들기</TextBtn>}
@@ -3617,6 +3861,15 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
           <div style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.5 }}>푸는 사람마다 순서가 달라집니다. 답을 외워서 찍는 것을 막고 싶을 때 켜세요.</div>
         </div>
       </CheckRow>
+      {keepOn != null && onKeep && (
+        <CheckRow on={keepOn} onToggle={() => onKeep(!keepOn)} padding={16} style={{ alignItems: "flex-start", gap: 12, marginTop: 10, borderRadius: 14, background: C.card }}>
+          <Check on={keepOn} />
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>보관(자동 정리 안 함)</div>
+            <div style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.5 }}>한 달 동안 쓰지 않거나 배정 마감이 지나도 휴지통으로 옮기지 않습니다. 바로 적용되고 저장하지 않아도 됩니다.</div>
+          </div>
+        </CheckRow>
+      )}
       </>}
 
       {showProblems && problems.length > 0 && (
@@ -3637,7 +3890,6 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
             <span style={{ fontSize: 14.5, lineHeight: 1.45 }}>저장할 때 공유 코드 바로 만들기<span style={{ display: "block", fontSize: 12.5, color: C.sub }}>끄면 저장만 하고, 나중에 '공유하기'로 코드를 만듭니다</span></span>
           </CheckRow>
         )}
-        <Btn kind="ghost" onClick={onSave} disabled={!dirty || busy}>{dirty ? "저장하기" : "저장됨"}</Btn>
         <Btn onClick={tryShare} disabled={busy}>
           {busy ? "공유 코드 만드는 중…" : draft.code ? (stale ? "변경 내용 다시 공유하기" : "공유 코드 보기") : "공유하기"}
         </Btn>
@@ -3662,7 +3914,7 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
         <Modal title="저장하지 않은 변경이 있습니다" onClose={() => setLeaveAsk(false)}>
           <p style={{ fontSize: 14.5, color: C.sub, lineHeight: 1.6, margin: "0 0 16px" }}>이대로 나가면 변경 내용이 사라집니다.</p>
           <div style={{ display: "grid", gap: 9 }}>
-            <Btn onClick={async () => { const ok = await onSave(); if (ok) onBack(); }}>저장하고 나가기</Btn>
+            <Btn onClick={async () => { const ok = await doSave(); if (ok) onBack(); }}>저장하고 나가기</Btn>
             <Btn kind="danger" onClick={onBack}>저장하지 않고 나가기</Btn>
             <Btn kind="ghost" onClick={() => setLeaveAsk(false)}>계속 편집</Btn>
           </div>
@@ -3683,6 +3935,11 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
 function CodeScreen({ codeInput, setCodeInput, codeErr, busy, onLoad, onBack, toast, user, onOpenCode }) {
   const server = remote().kind === "server" && !!user;
   const [d] = useHomeData(server ? user : null, server ? "server" : "local");   // 배정된 시험지(홈과 같은 캐시)
+  /* 이스터에그 ②(2026-12-10): 코드 칸이 2MH41 이면 한 글자 칸이 하나 더 생기고, 거기 K 면 앨범 제목 한 줄(저스디스 정규 1집, 2016).
+     화면 장식일 뿐: 서버 요청·저장·다른 기능 없음, 입력값을 화면에 다시 쓰지 않음(고정 문구만). 실제 코드는 이 접두어로 발급되지 않는다(worker lib/util.js codeReserved) */
+  const egg = codeInput === "2MH41";
+  const [egg2, setEgg2] = useState("");
+  useEffect(() => { if (!egg) setEgg2(""); }, [egg]);
   return (
     <Shell back="홈으로" backTo={onBack} toast={toast}>
       <h2 style={{ fontSize: 25, fontWeight: 800, margin: "0 0 8px" }}>풀기</h2>
@@ -3695,7 +3952,7 @@ function CodeScreen({ codeInput, setCodeInput, codeErr, busy, onLoad, onBack, to
         <Field
           value={codeInput}
           onChange={(v) => setCodeInput(cleanCode(v))}
-          onEnter={() => codeInput.length === 5 && !busy && onLoad()}
+          onEnter={() => codeInput.length === 5 && !egg && !busy && onLoad()}
           placeholder="코드 다섯 자리"
           maxLength={5}
           ariaLabel="공유 코드"
@@ -3706,9 +3963,19 @@ function CodeScreen({ codeInput, setCodeInput, codeErr, busy, onLoad, onBack, to
             <span key={i} style={{ width: 10, height: 10, borderRadius: 999, background: i < codeInput.length ? C.accent : C.lineSoft, border: `1px solid ${i < codeInput.length ? C.accent : C.line}`, transition: "background .15s" }} />
           ))}
         </div>
+        {egg && (
+          <div style={{ marginTop: 12, display: "flex", justifyContent: "center" }}>
+            <label htmlFor="egg2" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>다음 한 글자</label>
+            <input id="egg2" value={egg2} maxLength={1} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} aria-describedby="egg2r"
+              onChange={(e) => setEgg2(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 1))}
+              onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+              style={{ width: 60, boxSizing: "border-box", fontFamily: FONT, fontSize: 26, fontWeight: 800, textAlign: "center", textTransform: "uppercase", padding: "10px 0", borderRadius: 12, border: `1px solid ${C.line}`, background: C.field, color: C.ink, outline: "none" }} />
+          </div>
+        )}
+        <p id="egg2r" role="status" lang="en" style={{ margin: egg && egg2 === "K" ? "12px 0 0" : 0, textAlign: "center", fontWeight: 800, letterSpacing: "0.06em", color: C.ink }}>{egg && egg2 === "K" ? "2 MANY HOMES 4 1 KID" : ""}</p>
         {codeErr && <p role="alert" style={{ color: C.bad, fontSize: 14, margin: "12px 0 0", lineHeight: 1.5 }}>{codeErr}</p>}
         <div style={{ marginTop: 14 }}>
-          <Btn onClick={onLoad} disabled={busy || codeInput.length !== 5}>
+          <Btn onClick={onLoad} disabled={busy || egg || codeInput.length !== 5}>
             {busy ? "여는 중…" : "시험지 열기"}
           </Btn>
         </div>
@@ -3739,18 +4006,24 @@ function ManualResultModal({ run, onClose, onDone }) {
     remote().graderCheck({ code: run.code }).then((r) => {
       if (!alive) return;
       setProbing(false);
-      if (r.ok) { setSelf(true); setGrader(r.grader); }
+      if (r.ok) { setSelf(true); setGrader(r.grader); fillKey(r.key); }
       else if (r.error === "need_grader") setWhy({ via: r.via, ownerName: r.ownerName || "", dueAt: r.dueAt || 0 });
     }).catch(() => alive && setProbing(false));
     return () => { alive = false; };
   }, [run.code]);
+  /* 정답 뺀 응시용 시험지면 채점자 확인 응답의 정답(key)으로 '모두 정답' 기본값을 채운다(12-11) */
+  const fillKey = (key) => {
+    if (!run.masked || !Array.isArray(key)) return;
+    const kq = new Map(runWithKey(run, key).questions.map((q) => [String(q.id), q]));
+    setRows((rs) => rs.map((r) => { const q = kq.get(String(r.q.id)) || r.q; return { ...r, q, m: (q.type || "mc") === "mc" && r.ok ? [...(q.answers || [])] : r.m }; }));
+  };
   const check = async () => {
     if (!gid.trim() || !gpw) return setErr("아이디와 비밀번호를 넣어 주세요.");
     setBusy(true); setErr("");
     const r = await remote().graderCheck({ code: run.code, graderId: gid.trim(), graderPw: gpw });
     setBusy(false);
     if (!r.ok) return setErr(r.error === "forbidden" ? "이 시험지를 만든 계정이나 관리자 계정만 결과를 직접 입력할 수 있습니다." : errMsg(r));
-    setGrader(r.grader);
+    setGrader(r.grader); fillKey(r.key);
   };
   const save = async () => {
     setBusy(true); setErr("");
@@ -3833,7 +4106,7 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
   const [confirm, setConfirm] = useState(false);
   const [manual, setManual] = useState(false);   // 결과 직접 입력 창(채점자 계정 확인 → 문항별 정오)
   const loggedIn = useMemo(() => !!(authGet() && authGet().token), []);   // 렌더마다 localStorage 를 읽지 않게
-  const multi = run.questions.some((q) => (q.answers || []).length > 1);
+  const multi = run.questions.some((q) => (q.answers || []).length > 1 || q.na > 1);   // na = 정답 뺀 응시용 시험지의 정답 개수
   const nums = qNums(run.questions);
   /* 인쇄: 출제자 미리 보기·선생님·관리자는 정답·해설 포함, 학생 응시는 정답표·해설 없는 문제지만 */
   const printFull = !!run.preview || (user && user.role !== "student");
@@ -3914,7 +4187,7 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
                   {showPas && <div className="pq-pas"><M t={q.passage} /></div>}
                   <div className="pq-h" style={{ paddingRight: 0 }}>
                     <span className="pq-n">{nums[qi]}.</span>
-                    <span className="pq-t"><M t={sp.lead} />{type === "short" ? <span className="pq-sub"> (주관식)</span> : type === "essay" ? <span className="pq-sub"> (서술형)</span> : (q.answers || []).length > 1 ? <span className="pq-sub"> (정답 여러 개)</span> : null}</span>
+                    <span className="pq-t"><M t={sp.lead} />{type === "short" ? <span className="pq-sub"> (주관식)</span> : type === "essay" ? <span className="pq-sub"> (서술형)</span> : ((q.answers || []).length > 1 || q.na > 1) ? <span className="pq-sub"> (정답 여러 개)</span> : null}</span>
                     {q.src && <span className="pq-src">원본 {q.src}</span>}
                   </div>
                   {q.svg && <div className="pq-fig"><Figure svg={q.svg} style={{ margin: 0 }} /></div>}
@@ -4020,6 +4293,23 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
   const saveFail = saveState && saveState !== "ok" && saveState !== "saving";
   const tone = !result.total ? C.sub : pct >= 80 ? C.good : pct >= 50 ? C.accent : C.warn;   // 점수 구간 색
 
+  /* 정답 뺀 응시용 시험지(12-11): 결과가 서버에 저장돼 정답(key)을 받기 전에는 점수·정답을 보이지 않는다(모두 틀림으로 보이지 않게) */
+  if (result.keyWait) return (
+    <Shell toast={toast}>
+      {saveFail && (
+        <div role="alert" style={{ border: `1px solid ${C.bad}`, background: C.badSoft, color: C.ink, borderRadius: 14, padding: "12px 14px", marginBottom: 14, fontSize: 14.5, lineHeight: 1.55 }}>
+          <div style={{ fontWeight: 800, color: C.bad, marginBottom: 4 }}>서버에 저장되지 않았습니다</div>
+          <div style={{ color: C.inkMid, marginBottom: 10 }}>{saveState.msg}{saveState.error === "bad_token" ? " 다시 로그인하면 이 결과를 이어서 보냅니다." : " 이 화면을 벗어나지 말고 다시 보내 주세요."}</div>
+          {onResend && saveState.error !== "bad_token" && <Btn kind="danger" onClick={onResend} style={{ width: "auto", padding: "9px 16px", fontSize: 14.5 }}>다시 보내기</Btn>}
+        </div>
+      )}
+      <Card style={{ textAlign: "center", padding: 26, marginBottom: 22 }}>
+        <div style={{ fontSize: 14.5, color: C.sub, marginBottom: 8 }}>{run.title}</div>
+        <p role="status" style={{ fontSize: 16, fontWeight: 700, color: C.ink, margin: 0, lineHeight: 1.6 }}>{result.noKey ? "로그인해야 채점돼요. 로그인한 뒤 다시 풀어 주세요." : saveFail ? "결과가 저장되면 점수와 정답이 보여요." : "채점하는 중…"}</p>
+      </Card>
+      <Btn kind="ghost" onClick={onHome}>홈으로</Btn>
+    </Shell>
+  );
   const copyResult = async () => {
     const text = `[${run.title}] ${result.score}/${result.total} (${pct}점)${pendingN ? ` · 채점 대기 ${pendingN}문항` : ""} · ${result.paper ? "종이 풀이" : fmtSec(result.sec)}${run.partial ? " · 틀린 문제만" : ""}`;
     flash((await copyText(text)) ? "결과를 복사했습니다." : "복사가 안 돼요.");
@@ -4187,6 +4477,14 @@ async function shrinkImage(file, max = 1600) {
 /* 오답노트 과목: 이름 앞부분(첫 '_'·공백 앞)이 아는 과목이면 그 과목을 기본값으로(고칠 수 있음) */
 const SH_SUBJECTS = ["국어", "수학", "영어", "한국사", "통합사회", "통합과학", "과학탐구실험", "물리학", "화학", "생명과학", "지구과학", "사회", "과학", "역사", "도덕", "기술가정", "정보"];
 const guessSubject = (name) => { const h = String(name || "").trim().split(/[_\s]/)[0].replace(/[0-9Ⅰ-Ⅻ]+$/, ""); return h && SH_SUBJECTS.some((s) => h.startsWith(s)) ? h.slice(0, 20) : ""; };
+/* 오답노트 이름을 화면에서만 사람이 읽게(2026-12-10 시험지UI 6-4): 밑줄 → 띄어쓰기, 끝의 날짜 숫자·코드 꼬리는 작게. 저장된 이름은 그대로 */
+const shNameParts = (name) => {
+  const s = String(name || "");
+  const m = s.match(/^(.*?)((?:_(?:\d{3,8}|[A-Z0-9]{5}))+)$/);
+  const head = (m && m[1].trim() ? m[1] : s).replace(/_+/g, " ").trim();
+  const tail = m && m[1].trim() ? m[2].replace(/_+/g, " ").trim() : "";
+  return [head || s, tail];
+};
 const fileToBase64 = (file) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = rej; r.readAsDataURL(file); });
 
 function StudyScreen({ onBack, flash, toast, user }) {
@@ -4199,6 +4497,7 @@ function StudyScreen({ onBack, flash, toast, user }) {
   const [files, setFiles] = useState([]);
   const fileUrls = useObjectUrls(files);
   const [progress, setProgress] = useState("");
+  const [formOpen, setFormOpen] = useState(false);   // 올리기 칸은 접어 두고 목록 먼저(시험지UI 6-4). 오답노트가 0개면 펼친 채
   const [detail, setDetail] = useState(null);      // 상세 화면 데이터
   const [answers, setAnswers] = useState({});
   const [noteHtml, setNoteHtml] = useState(null);  // 오답노트 HTML(iframe)
@@ -4277,10 +4576,10 @@ function StudyScreen({ onBack, flash, toast, user }) {
           <button key={w.name} className="em-btn em-row" onClick={() => openDetail(w.name)} aria-current={active ? "true" : undefined}
             style={{ display: "block", width: "100%", textAlign: "left", background: active ? C.accentSoft : C.card, border: `1px solid ${active ? C.accent : C.line}`, borderRadius: 14, padding: "14px 16px", marginBottom: 10, cursor: "pointer", fontFamily: FONT, boxShadow: C.shadow }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <span style={{ fontSize: 16, fontWeight: 700, color: C.ink }}>{w.name}</span>{statusBadge(w.status)}{w.pending > 0 && <Badge tone="warn">확인 질문 {w.pending}</Badge>}
+              {(() => { const [h, t] = shNameParts(w.name); return <span style={{ fontSize: 16, fontWeight: 700, color: C.ink, overflowWrap: "anywhere" }}>{h}{t && <span style={{ fontSize: 12.5, fontWeight: 500, color: C.sub }}> {t}</span>}</span>; })()}{statusBadge(w.status)}{w.pending > 0 && <Badge tone="warn">확인 질문 {w.pending}</Badge>}
             </div>
             <div style={{ fontSize: 13.5, color: C.sub, marginTop: 4 }}>
-              {w.subject ? `${w.subject} · ` : ""}{w.site ? "사이트 결과" : `${w.scope === "full" ? "시험지 전체" : "틀린 문제만"} · 사진 ${w.photos}장`}{w.summary && w.summary.questions != null ? ` · ${w.summary.questions}문항 · 틀림 ${w.summary.wrong || 0} · 의심 ${w.summary.suspect || 0}` : ""}{w.hasNote ? " · 오답노트 있음" : ""}
+              {w.subject ? `${w.subject} · ` : ""}{w.site ? "사이트 결과" : `${w.scope === "full" ? "시험지 전체" : "틀린 문제만"} · 사진 ${w.photos}장`}{w.summary && w.summary.questions != null ? ` · ${w.summary.questions}문항 · 틀림 ${w.summary.wrong || 0}${w.summary.suspect ? ` · 정답 검토 필요 ${w.summary.suspect}` : ""}` : ""}{w.hasNote ? " · 오답노트 있음" : ""}
             </div>
           </button>
         );
@@ -4380,7 +4679,9 @@ function StudyScreen({ onBack, flash, toast, user }) {
     <Shell back="홈으로" backTo={onBack} toast={toast}>
       <h2 style={{ fontSize: 24, fontWeight: 800, margin: "6px 0 8px" }}>오답노트</h2>
       <p style={{ fontSize: 14.5, color: C.sub, lineHeight: 1.6, margin: "0 0 14px" }}>사진을 올리면 보통 10분 안에 정답·해설·오답노트가 만들어집니다.</p>
-      <Card style={{ marginBottom: 16 }}>
+      {(() => { const open = formOpen || (list && list.length === 0) || !!progress; return (<>
+      {!(list && list.length === 0) && <div style={{ marginBottom: 12 }}><Btn kind={open ? "ghost" : "soft"} onClick={() => setFormOpen((v) => !v)} disabled={!!progress} style={{ width: "auto", padding: "10px 18px" }}>{open ? "올리기 칸 접기" : "+ 사진 올리기"}</Btn></div>}
+      {open && <Card style={{ marginBottom: 16 }}>
         <div style={{ fontSize: 14, color: C.sub, marginBottom: 6 }}>문제지 이름 (예: 통합과학_2학기_2차)</div>
         <Field value={wsName} onChange={setWsName} placeholder="과목_학기_회차" ariaLabel="문제지 이름" />
         <div style={{ fontSize: 14, color: C.sub, margin: "12px 0 6px" }}>과목 (분석 리포트의 과목별 정답률에 쓰여요)</div>
@@ -4393,10 +4694,12 @@ function StudyScreen({ onBack, flash, toast, user }) {
         <FilePick inputRef={fileRef} count={files.length} onFiles={setFiles} />
         {files.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>{files.map((f, i) => <img key={i} src={fileUrls[i]} alt={f.name} style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8, border: `1px solid ${C.line}` }} />)}</div>}
         <div style={{ marginTop: 12, display: "flex", alignItems: "center", gap: 10 }}>
-          <Btn onClick={upload} disabled={busy}>{progress || "올리기"}</Btn>
+          <Btn onClick={upload} disabled={busy || !files.length}>{progress || "올리기"}</Btn>
+          {!files.length && !progress && <span style={{ fontSize: 13, color: C.sub, flex: "0 0 auto" }}>사진을 먼저 골라 주세요</span>}
           {photoLeft != null && <span style={{ fontSize: 13, color: photoLeft === 0 ? C.bad : C.sub }}>오늘 남은 사진 {photoLeft}장</span>}
         </div>
-      </Card>
+      </Card>}
+      </>); })()}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "0 0 8px" }}>
         <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: C.inkMid }}>문제지 목록</h3>
         <TextBtn onClick={load} disabled={busy}>새로고침</TextBtn>
@@ -4787,10 +5090,14 @@ function AdminScreen({ onBack, toast, flash, lite, user, onOpenExam, onCopyExam 
   const [tab, setTab] = useState("users");
   const [form, setForm] = useState({ id: "", pw: "", name: "", role: "student", teacherId: "", subjects: "", shOn: false, repOn: false, perms: { ...PERMS_ALL } });
   const [allExams, setAllExams] = useState(null);
+  const [cleanStat, setCleanStat] = useState(null);   // 시험지 정리 현황(관리자만, 2026-12-11)
   const [bc, setBc] = useState({ title: "", body: "" });   // 전체 알림
   const [newOpen, setNewOpen] = useState(false);   // 계정 만들기 폼 펼침
   const [tempPw, setTempPw] = useState(null);   // { id, pw } — 서버가 응답에 한 번만 주는 임시 비밀번호. 어디에도 저장하지 않는다
-  const loadExams = async () => { const r = await remote().examListAll(); if (!r.ok) return flash(errMsg(r)); setAllExams(r.exams); };
+  const loadExams = async () => {
+    if (!lite) remote().examCleanupStats().then((s) => setCleanStat(s && s.ok ? s : { ok: false })).catch(() => setCleanStat({ ok: false }));
+    const r = await remote().examListAll(); if (!r.ok) return flash(errMsg(r)); setAllExams(r.exams);
+  };
   const delExam = async (e) => { if (!confirm(`"${e.title || "제목 없음"}" (${e.ownerName || e.ownerId}) 시험지를 지울까요? 공유 코드와 응시 기록도 지워집니다.`)) return; const r = await remote().examDelete(e.id); if (!r.ok) return flash(errMsg(r)); setAllExams(allExams.filter((x) => x.id !== e.id)); };
   const sendAll = async () => { if (!bc.title.trim() && !bc.body.trim()) return flash("제목이나 내용을 적어 주세요."); if (!confirm("모든 계정에 알림을 보낼까요?")) return; const r = await remote().adminNotify({ all: true, title: bc.title.trim(), body: bc.body.trim() }); if (!r.ok) return flash(errMsg(r)); setBc({ title: "", body: "" }); flash(`${r.sent}명에게 보냈습니다.`); };
   const [msg, setMsg] = useState({ title: "", body: "" });   // 계정 수정 창의 알림
@@ -4868,6 +5175,22 @@ function AdminScreen({ onBack, toast, flash, lite, user, onOpenExam, onCopyExam 
       {lite && <p style={{ fontSize: 13, color: C.sub, margin: "8px 0 0" }}>제한 관리자: 열람{LITE_KEYS.filter(liteCan).length ? " + " + LITE_KEYS.filter(liteCan).map((k) => PERM_KO[k].replace("제한: ", "")).join(" · ") : "만"} 할 수 있습니다.</p>}
       {tab === "exams" && (
         <div style={{ marginTop: 14 }}>
+          {!lite && cleanStat && (cleanStat.ok ? (
+            <Card style={{ padding: "12px 14px", marginBottom: 12 }}>
+              <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 8 }}>정리 현황</div>
+              <div className="em-clean-stat" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8 }}>
+                {[["쓰는 중", cleanStat.live, ""], ["보관 중", cleanStat.kept, "자동 정리 안 함"], [`${cleanStat.warnDays}일 안 휴지통행`, cleanStat.toTrash, "한 달 미사용 기준"], ["휴지통", cleanStat.trashed, ""],
+                  ["알림 못 봐 보류", cleanStat.held, "주인이 볼 때까지 안 지움"], [`${cleanStat.warnDays}일 안 영구 삭제`, cleanStat.soon, ""]].map(([t, v, d]) => (
+                  <div key={t} style={{ background: C.bg, border: `1px solid ${C.line}`, borderRadius: 12, padding: "8px 10px" }}>
+                    <div style={{ fontSize: 12.5, color: C.sub }}>{t}</div>
+                    <div style={{ fontSize: 20, fontWeight: 800 }}>{v}</div>
+                    {d && <div style={{ fontSize: 11.5, color: C.sub, lineHeight: 1.35 }}>{d}</div>}
+                  </div>
+                ))}
+              </div>
+              <p style={{ fontSize: 12.5, color: C.sub, margin: "8px 0 0", lineHeight: 1.5 }}>휴지통 {cleanStat.trashDays}일이 지나고 주인이 삭제 예정 알림을 본 날부터 {cleanStat.warnDays}일이 지나야 영구 삭제됩니다(응시 기록은 남음). 매시 정각에 정리합니다. "휴지통행" 수에는 배정 마감 기준으로 옮겨질 것은 빠져 있습니다.</p>
+            </Card>
+          ) : <p style={{ fontSize: 13, color: C.sub, margin: "0 0 10px" }}>정리 현황을 불러오지 못했습니다.</p>)}
           {allExams === null ? <p style={{ color: C.sub }}>불러오는 중…</p> : allExams.length === 0 ? <p style={{ color: C.sub }}>시험지가 없습니다.</p> : (
             <Card style={{ padding: 8 }}>
               <div className="em-tbl-wrap"><table className="em-tbl" style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
@@ -5623,16 +5946,32 @@ function MyResultsScreen({ user, onBack, toast, flash, onPractice, onMakeNote, o
       </div>
       {detail && sf.bar}
       {remakeOpen && detail && <WrongRemakeModal items={sf.items} user={user} flash={flash} onClose={() => setRemakeOpen(false)} onPractice={onRemakePractice} onSave={onRemakeSave} />}
-      {/* 주 버튼 하나(리포트 열기) + 작은 2열 버튼 */}
-      <div style={{ display: "grid", gap: 8, margin: "0 0 14px" }}>
-        {repOn && <Btn onClick={openReport} disabled={busy}>{sf.sub ? `${sf.sub} 리포트 열기` : "리포트 열기"}</Btn>}
-        {repOn && sf.repNote && <div style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.5 }}>{sf.repNote}</div>}
-        <div className="em-btn-grid">
-          {repOn && <Btn kind="soft" onClick={request} disabled={busy} style={{ fontSize: 14.5, padding: "11px 10px" }}>{sf.sub ? (sf.srep && sf.srep.ready ? `${sf.sub} 리포트 새로 만들기` : `${sf.sub} 리포트 만들기`) : "리포트 새로 만들기"}</Btn>}
-          {onRemakePractice && detail && sf.items.length > 0 && <Btn kind="soft" onClick={() => setRemakeOpen(true)} disabled={busy} style={{ fontSize: 14.5, padding: "11px 10px" }}>오답 변형 문제</Btn>}
-          {onWrongBank && detail && sf.items.length > 0 && <Btn kind="soft" onClick={async () => { setBusy(true); try { await onWrongBank(sf.items); } finally { setBusy(false); } }} disabled={busy} style={{ fontSize: 14.5, padding: "11px 10px" }}>틀린 문제 모아 풀기</Btn>}
-        </div>
-      </div>
+      {/* 큰 버튼 둘(2026-12-10 시험지UI 4-1): 주 "리포트 열기"(리포트가 아직 없으면 "리포트 새로 만들기", 불러오기 전엔 안 보임 — 있는 리포트를 새로 만들게 누르지 않게), 보조 "연습 문제 만들기".
+          나머지는 더보기 ⋯ 에(복습 먼저, 드문 관리 동작은 끝). "리포트 새로 만들기"는 화면 전체에 한 번만 */}
+      {(() => {
+        const hasRep = sf.sub ? !!(sf.srep && sf.srep.ready) : !!(detail && detail.report);
+        const staleCard = !!(detail && sf.stale && repOn && !sf.sub);   // 아래 '기록을 바꿨어요' 칸에 새로 만들기 버튼이 따로 있다
+        const reqLabel = sf.sub ? (hasRep ? `${sf.sub} 리포트 새로 만들기` : `${sf.sub} 리포트 만들기`) : "리포트 새로 만들기";
+        const has = !!detail && sf.items.length > 0;
+        const weakNow = detail ? weakPoints({ items: sf.items, quizzes: sf.quizzes, notes: sf.notes, report: sf.subj === "all" ? detail.report : null }).map((x) => x.k) : [];
+        const agg0 = detail && weakNow.length ? aggregateResults(sf.items, sf.quizzes, sf.notes) : null;
+        const subj0 = sf.subj !== "all" && sf.subj !== "기타" ? sf.subj : agg0 && agg0.subs.length && agg0.subs[0].k !== "(과목 없음)" ? agg0.subs[0].k : "";
+        const more = [
+          onWrongBank && has && { t: "틀린 문제 모아 풀기", on: async () => { setBusy(true); try { await onWrongBank(sf.items); } finally { setBusy(false); } }, disabled: busy },
+          onRemakePractice && has && { t: "오답 변형 문제", on: () => setRemakeOpen(true), disabled: busy },
+          repOn && detail && detail.report && !sf.sub && { t: "리포트의 맞춤 연습 문제 보기", on: openReport, disabled: busy },
+          repOn && hasRep && !staleCard && { t: reqLabel, on: request, disabled: busy, sep: true },
+        ];
+        return (
+          <div style={{ display: "grid", gap: 8, margin: "0 0 14px" }}>
+            {repOn && detail && (hasRep ? <Btn onClick={openReport} disabled={busy}>{sf.sub ? `${sf.sub} 리포트 열기` : "리포트 열기"}</Btn>
+              : !staleCard && <Btn onClick={request} disabled={busy}>{reqLabel}</Btn>)}
+            {repOn && sf.repNote && <div style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.5 }}>{sf.repNote}</div>}
+            {onPractice && weakNow.length > 0 && <Btn kind="ghost" onClick={() => onPractice(weakNow.join(", "), subj0)} disabled={busy} style={{ color: C.accent, borderColor: C.accent }}>연습 문제 만들기 <span style={{ fontSize: 12.5, fontWeight: 600, color: C.sub }}>AI</span></Btn>}
+            <MoreMenu items={more} label="더보기" ariaLabel="분석 리포트 더보기" />
+          </div>
+        );
+      })()}
       {!repOn && <p style={{ fontSize: 14, color: C.sub, margin: "0 0 14px", lineHeight: 1.5 }}>이 계정은 아직 분석 리포트를 받을 수 없습니다. 관리자에게 문의하세요.</p>}
       {detail && sf.stale && repOn && !sf.sub && (
         <Card style={{ marginBottom: 10, borderColor: C.warn }}>
@@ -5652,17 +5991,13 @@ function MyResultsScreen({ user, onBack, toast, flash, onPractice, onMakeNote, o
         const agg = aggregateResults(sf.items, sf.quizzes, sf.notes);
         /* 리포트(Claude)의 취약 개념은 전체 기준이라 과목을 골랐을 때는 그 과목 기록의 태그만 쓴다 */
         const weak = weakPoints({ items: sf.items, quizzes: sf.quizzes, notes: sf.notes, report: sf.subj === "all" ? detail.report : null }).map((x) => x.k);   // 약점 목록은 weakPoints 한 곳에서(AI 문제 만들기의 '분석 리포트 반영'과 같은 값)
-        const subj = sf.subj !== "all" && sf.subj !== "기타" ? sf.subj : agg.subs.length && agg.subs[0].k !== "(과목 없음)" ? agg.subs[0].k : "";
         return (
           <>
             {weak.length > 0 && (
               <Card style={{ marginBottom: 14, borderColor: C.accent }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}><SubjThumb kind="ai" size={38} /><div style={{ fontSize: 14.5, fontWeight: 700 }}>추천 학습</div></div>
-                <div style={{ fontSize: 14, color: C.inkMid, lineHeight: 1.6, marginBottom: 10 }}>약한 부분: <b>{weak.join(" · ")}</b></div>
-                <div style={{ display: "grid", gap: 8 }}>
-                  {onPractice && <Btn kind="soft" onClick={() => onPractice(weak.join(", "), subj)} disabled={busy}>이 약점으로 연습 문제 만들기 (AI)</Btn>}
-                  {repOn && detail.report && <TextBtn onClick={openReport} disabled={busy}>리포트의 맞춤 연습 문제 보기</TextBtn>}
-                </div>
+                <div style={{ fontSize: 14, color: C.inkMid, lineHeight: 1.6 }}>약한 부분: <b>{weak.join(" · ")}</b></div>
+                {onPractice && <div style={{ fontSize: 13, color: C.sub, marginTop: 4 }}>위의 '연습 문제 만들기'가 이 약한 부분으로 문제를 만들어요.</div>}
               </Card>
             )}
             <TrendChart items={sf.items} notes={sf.notes} />
@@ -5690,6 +6025,8 @@ function ExamMaker() {
   const [toast, setToast] = useState("");
   const toastTimer = useRef(null);
   const [busy, setBusy] = useState(false);
+  const wantRef = useRef(null);   // 로그인 전에 주소로 연 화면
+  const [cleanup, setCleanup] = useState(null);   // 자동 정리 예고 {trashAt, at}(examList 응답, 시험지UI 1-1)
 
   const [draft, setDraft] = useState(null);
   const [savedSnap, setSavedSnap] = useState(null);
@@ -5735,7 +6072,8 @@ function ExamMaker() {
   const migrateAsked = useRef(false);
   const loadServerExams = async (u) => {
     const r = await remote().examList();
-    if (!r.ok) return false;
+    if (!r.ok) { setCleanup(null); return false; }
+    setCleanup({ trashAt: r.trashAt || {}, at: Date.now() });   // 자동 정리 예고(시험지UI 1-1). 옛 계정 이전 길로 빠져도 앞 사람 값이 남지 않게 여기서
     const local = examsRef.current;
     const cur = u || user;
     if (r.exams.length === 0 && local.length > 0 && cur && cur.role !== "student" && !migrateAsked.current) {
@@ -5770,13 +6108,14 @@ function ExamMaker() {
     await flushQueue(u.id);   // 옛 항목을 먼저 보내고 나서 방금 결과를 보낸다(같은 결과 이중 전송 방지)
     /* 로그인이 풀려 못 보낸 결과가 있으면 — 같은 계정일 때만 — 결과 화면으로 돌아가 이어서 보낸다. 다른 계정이면 버린다(기기 큐에 남은 것도 그 계정만 보냄) */
     const p = pendingRef.current;
+    const want = wantRef.current; wantRef.current = null;   // 로그인 전에 주소로 연 화면(#/admin 등)이 있으면 로그인 뒤 그 화면으로(못 보낸 결과가 먼저면 버림)
     if (p && p.uid === u.id && p.view) { setRun(p.view.run); setResult(p.view.result); setSaveState(null); setScreen("result"); sendResult(p); return; }
     pendingRef.current = null;
-    setScreen("home");
+    setScreen(want && canOpenScreen(u, want) ? want : "home");
   };
   /* 로그아웃·세션 만료: 앞 사용자의 응시·결과·편집 상태도 비운다(뒤로 가기로 다음 사람이 보지 않게). 못 보낸 결과는 pendingRef 에 화면째 남아 같은 계정이 다시 들어올 때만 되살림 */
   const clearSession = () => {
-    authSet(null); setUser(null); setExams([]); setAcctOpen(false); homeCache = null;
+    authSet(null); setUser(null); setExams([]); setCleanup(null); setAcctOpen(false); homeCache = null; setTrash(null); setTrashOpen(false); setUndo(null); clearTimeout(undoTimer.current); setTrashErr(false); trashAt.current = 0; trashSeq.current++;
     gradePoll.current++;
     setRun(null); setResult(null); setResultId(null); setSaveState(null); setPicked({}); setTyped({});
     setDraft(null); setSavedSnap(null); setPrintSrc(null); setExportText(null); setRemakeItems(null);
@@ -5827,9 +6166,9 @@ function ExamMaker() {
           const h = (INITIAL_HASH.match(/^#\/(\w+)/) || [])[1];
           const pid = (INITIAL_HASH.match(/^#\/result\/(\d+)$/) || [])[1];
           if (pid) { setScreen("myresults"); openPastRef.current(pid, u0); }   // 새로고침: 지난 결과 화면을 다시(그 아래는 분석 리포트)
-          else if (RESTORE_SCREENS.includes(h)) setScreen(h);
+          else if (RESTORE_SCREENS.includes(h) || (ROLE_SCREENS.includes(h) && canOpenScreen(u0, h))) setScreen(h);
         }
-        else { if (!a || !a.token || meR.error === "bad_token") authSet(null); const pg = await remote().ping(); setNeedSetup(!!(pg && pg.setup)); }
+        else { wantRef.current = (() => { const h = (INITIAL_HASH.match(/^#\/(\w+)/) || [])[1]; return RESTORE_SCREENS.includes(h) || ROLE_SCREENS.includes(h) ? h : null; })(); if (!a || !a.token || meR.error === "bad_token") authSet(null); const pg = await remote().ping(); setNeedSetup(!!(pg && pg.setup)); }
       } else {
         setUser({ id: "local", role: "admin", name: "로컬" });
         await loadMine("local", "");
@@ -5842,6 +6181,92 @@ function ExamMaker() {
     setToast(m);
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(""), Math.min(6000, 1500 + String(m).length * 60));   // 긴 안내는 더 오래
+  };
+
+  /* ── 휴지통(삭제 예정 알림 1단계, 2026-12-10): 메뉴 배지·홈 안내·휴지통 창이 같은 목록을 쓴다. 홈·시험지 화면에 올 때 1분에 한 번만 새로 받는다 ── */
+  const [trash, setTrash] = useState(null);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [trashBusy, setTrashBusy] = useState(false);
+  const [undo, setUndo] = useState(null);   // 방금 되살리거나(kind 'restore') 휴지통에 넣은(kind 'trash') 시험지 { kind, items, msg } → '실행 취소'
+  const [trashErr, setTrashErr] = useState(false);   // 휴지통 창에서 목록을 못 받음(비어 있다고 보이지 않게)
+  const trashAt = useRef(0);
+  const trashSeq = useRef(0);   // 늦게 온 옛 응답이 새 목록을 덮지 않게 마지막 요청만 반영
+  const undoTimer = useRef(null);
+  const uidRef = useRef(""); uidRef.current = (user && user.id) || "";
+  const trashOn = remote().kind === "server" && !!user;
+  const loadTrash = async (force) => {
+    if (!trashOn) return;
+    if (!force && Date.now() - trashAt.current < 60000) return;
+    trashAt.current = Date.now();
+    const uid = uidRef.current, seq = ++trashSeq.current;
+    const r = await remote().examTrashList(false, true);   // seen: 이 목록으로 배지·홈 안내를 그린다 → 서버가 '알림 본 날'을 남김
+    if (uidRef.current !== uid || seq !== trashSeq.current) return;   // 그사이 로그아웃·계정 바뀜 또는 더 새 요청이 있음
+    if (r && r.ok) { setTrash(Array.isArray(r.items) ? r.items : []); setTrashErr(false); }
+    else { trashAt.current = 0; if (force) { flash(errMsg(r)); setTrashErr(true); } }
+  };
+  useEffect(() => { if (trashOn && (screen === "home" || screen === "list")) loadTrash(false); }, [user && user.id, screen]);
+  const trashDay = kstDayNo(Date.now());
+  const trashSoon = useMemo(() => trashSoonOf(trash), [trash, trashDay]);   // 자정을 넘기면 남은 일수를 다시 센다
+  const openTrash = () => { setTrashErr(false); setTrashOpen(true); loadTrash(true); };
+  useEffect(() => { clearTimeout(undoTimer.current); setUndo(null); }, [screen]);   // 다른 화면(편집 등)으로 가면 '실행 취소'를 거둔다 — 열어 둔 시험지를 휴지통에 되돌리지 않게
+  const inParts = async (arr, f) => {   // 4개씩 나눠 보낸다(서버에 한꺼번에 몰리지 않게) → [성공, 실패]
+    const done = [], fail = [];
+    for (let i = 0; i < arr.length; i += 4) {
+      const part = arr.slice(i, i + 4);
+      const rs = await Promise.all(part.map((it) => f(it).catch(() => ({ ok: false }))));
+      rs.forEach((r, k) => (r && r.ok ? done : fail).push(part[k]));
+    }
+    return [done, fail];
+  };
+  const showUndo = (kind, items, msg) => { clearTimeout(undoTimer.current); setUndo({ kind, items, msg }); undoTimer.current = setTimeout(() => setUndo(null), 10000); };
+  const restoreTrash = async (arr, keep) => {
+    if (trashBusy || !arr.length) return arr.map((x) => x.id);
+    const uid = uidRef.current;
+    setTrashBusy(true);
+    const [done, fail] = await inParts(arr, (it) => remote().examRestore(it.id, keep));   // 서버가 되살리며 마지막 사용일(usedAt)을 지금으로 바꾼다. keep = 되살리고 보관
+    setTrashBusy(false);
+    if (uidRef.current !== uid) return [];   // 그사이 로그아웃: 다음 사람 화면에 앞 사람 제목을 띄우지 않는다
+    migrateAsked.current = true;   // 아래 목록 다시 받기가 '이 브라우저 시험지 옮기기' 창을 띄우지 않게(로그인 때 이미 물었음)
+    if (done.length) {
+      const ids = new Set(done.map((x) => x.id));
+      setTrash((t) => (t || []).filter((x) => !ids.has(x.id)));
+      const what = done.length === 1 ? `"${done[0].title || "제목 없음"}"을(를)` : `시험지 ${done.length}개를`;
+      showUndo("restore", done, `${what} ${keep ? "되살려 보관했습니다" : "되살렸습니다"}.`);
+    }
+    await Promise.all([loadServerExams(user), loadTrash(true)]);
+    if (fail.length) flash(`${fail.length}개는 되살리지 못했습니다. 잠시 후 다시 시도해 주세요.`);
+    return fail.map((x) => x.id);
+  };
+  const undoRestore = async () => {
+    const u = undo; if (!u || trashBusy) return;
+    clearTimeout(undoTimer.current); setUndo(null);
+    const uid = uidRef.current;
+    if (!uid) return;
+    setTrashBusy(true);
+    const back = u.kind === "trash";   // 휴지통에 넣은 것을 되돌림 = 되살리기
+    const [, fail] = await inParts(u.items, (it) => (back ? remote().examRestore(it.id, !!it.keep) : remote().examTrash(it.id)));   // 보관 중이던 걸 지웠다 취소하면 보관도 되돌림
+    setTrashBusy(false);
+    if (uidRef.current !== uid) return;
+    migrateAsked.current = true;   // 서버 목록이 0개가 돼도 '옮길까요?' 창을 띄우지 않는다
+    await Promise.all([loadServerExams(user), loadTrash(true)]);
+    if (back) flash(fail.length ? `${fail.length}개는 되돌리지 못했습니다. 휴지통에서 되살려 주세요.` : "휴지통으로 옮기기를 취소했습니다.");
+    else flash(fail.length ? `${fail.length}개는 휴지통으로 되돌리지 못했습니다.` : "되살리기를 취소했습니다. 영구 삭제 날짜는 오늘부터 30일 뒤로 다시 잡혔습니다.");
+  };
+  /* 보관(자동 정리 안 함) 켜기·끄기: 바로 서버에 쓰고 목록·편집 중인 시험지에 반영(저장과 따로) */
+  const keepExam = async (id, keep) => {
+    const uid = uidRef.current;
+    const r = await remote().examKeep(id, keep);
+    if (uidRef.current !== uid) return;   // 그사이 계정이 바뀜
+    if (!r.ok && r.error === "trashed") {   // 열어 둔 사이 정기 작업이 휴지통으로 옮김
+      migrateAsked.current = true;
+      flash("이 시험지는 이미 휴지통으로 옮겨졌습니다. 휴지통에서 '되살리고 보관'을 눌러 주세요.");
+      return Promise.all([loadServerExams(user), loadTrash(true)]);
+    }
+    if (!r.ok) return flash(errMsg(r));
+    const next = examsRef.current.map((x) => (x.id === id ? { ...x, keep: !!r.keep } : x));
+    examsRef.current = next; setExams(next);
+    setDraft((d) => (d && d.id === id ? { ...d, keep: !!r.keep } : d));
+    flash(r.keep ? "보관했습니다. 자동 정리로 휴지통에 가지 않습니다." : "보관을 풀었습니다. 오늘부터 한 달 동안 쓰지 않으면 휴지통으로 옮겨집니다.");
   };
 
   const persist = async (list) => {
@@ -5860,14 +6285,38 @@ function ExamMaker() {
     return ok;
   };
 
-  const snapOf = (e) => JSON.stringify({ ...e, updatedAt: 0, autoShare: undefined });   // autoShare(저장 때 공유 코드 만들기)는 편집 화면에만 있는 표시
+  const snapOf = (e) => JSON.stringify({ ...e, updatedAt: 0, autoShare: undefined, keep: undefined });   // keep(보관)은 저장과 따로 바로 쓰므로 '고침'으로 보지 않는다   // autoShare(저장 때 공유 코드 만들기)는 편집 화면에만 있는 표시
   const dirty = useMemo(() => (draft ? snapOf(draft) !== savedSnap : false), [draft, savedSnap]);
+
+  /* 화면이 바뀌면 맨 위로(2026-12-10 시험지UI 7-1: 메뉴를 옮겨도 전 화면 스크롤 위치가 남던 것). 뒤로·앞으로 가기면 그 화면에서 보던 위치로 되돌린다.
+     같은 화면 안 탭·필터 바꿈은 screen 이 그대로라 해당 없음. 위치는 화면 이름별로 스크롤할 때마다 적어 둔다 */
+  const scrollMem = useRef({});
+  const popNav = useRef(false);
+  useEffect(() => {
+    const onScroll = () => { scrollMem.current[stRef.current.screen] = window.scrollY; };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  useEffect(() => {
+    if (!popNav.current) { window.scrollTo(0, 0); return; }
+    popNav.current = false;
+    const y = scrollMem.current[screen] || 0;
+    let tries = 0, alive = true;
+    const tryRestore = () => {   // 내용이 그려져 그 높이가 될 때까지 짧게 다시 시도(최대 약 1초), 안 되면 갈 수 있는 데까지
+      if (!alive) return;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      if (max >= y - 2 || tries >= 20) { window.scrollTo(0, Math.min(y, Math.max(0, max))); return; }
+      tries++; setTimeout(tryRestore, 50);
+    };
+    requestAnimationFrame(tryRestore);
+    return () => { alive = false; };
+  }, [screen]);
 
   /* 브라우저 뒤로가기·앞으로가기: 화면을 주소(#/화면)와 맞춘다. 되살릴 상태가 없는 화면(편집·풀이·결과)은 홈으로 */
   const stRef = useRef({});
   const flashRef = useRef(null);
   flashRef.current = (m) => flash(m);
-  stRef.current = { screen, dirty, draft, run, result };
+  stRef.current = { screen, dirty, draft, run, result, user };
   const firstHash = useRef(true);
   const replaceNext = useRef(false);
   useEffect(() => {
@@ -5886,12 +6335,13 @@ function ExamMaker() {
       if (cur.screen === "editor" && cur.dirty && !window.confirm("저장하지 않은 변경이 있습니다. 나갈까요?")) { history.pushState(null, "", "#/editor"); return; }
       const pastId = (location.hash.match(/^#\/result\/(\d+)$/) || [])[1];
       if (target === "result" && pastId && !(cur.run && cur.run.past && cur.run.past.id === pastId)) { openPastRef.current(pastId); return; }   // 앞으로 가기로 다른 지난 결과
-      const blocked = !SCREENS.includes(target) || (can[target] && !can[target](cur));
+      const blocked = !SCREENS.includes(target) || (can[target] && !can[target](cur)) || (ROLE_SCREENS.includes(target) && !canOpenScreen(cur.user, target));
       if (blocked) replaceNext.current = true;
       /* 15) 풀이 중 뒤로가기: 답은 기기에 저장돼 있으니 안내만 */
       if (cur.screen === "take" && cur.run && !cur.run.partial && !cur.run.preview) flashRef.current("푼 답은 이 기기에 저장돼 같은 코드로 다시 열면 이어서 풉니다.");
+      popNav.current = !blocked;   // 뒤로·앞으로 가기: 그 화면에서 보던 위치로(아래 화면 바뀜 효과)
       setScreen(blocked ? "home" : target);
-      window.scrollTo(0, 0);
+      if (blocked) window.scrollTo(0, 0);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -6095,6 +6545,21 @@ function ExamMaker() {
   const removeExam = async (id) => {
     const e = exams.find((x) => x.id === id);
     const g = e && genOf(e); if (g && g.st === "busy") await remote().jobCancel(g.job.id).catch(() => {});   // 지운 시험지의 발주가 새 시험지로 되살아나지 않게
+    if (remote().kind === "server" && user) {
+      /* 2026-12-11: 서버 계정의 '삭제'는 휴지통으로(응시 기록·공유 코드·배정 보존, 30일 + 알림 본 날부터 7일 안에 되살릴 수 있음).
+         예전에는 시험지 행을 지우고 공유 코드(quiz)·응시 기록(results)까지 바로 지웠다(휴지통 안내와 달랐음) */
+      const uid = uidRef.current;
+      const r = await remote().examTrash(id);
+      if (uidRef.current !== uid) return;
+      const gone = !r.ok && r.error === "not_found";   // 서버 저장이 실패해 목록에만 있던 시험지: 목록에서만 뺀다(예전 examDelete 의 gone 과 같게)
+      if (!r.ok && !gone) return flash(errMsg(r));
+      const next = examsRef.current.filter((x) => x.id !== id);
+      examsRef.current = next; setExams(next);
+      if (gone) { persist(next); flash("삭제했습니다."); return; }
+      if (e) showUndo("trash", [e], `"${e.title || "제목 없음"}"을(를) 휴지통으로 옮겼습니다.`);
+      loadTrash(true);
+      return;
+    }
     if (!(await persist(exams.filter((x) => x.id !== id)))) return;   // 실패 알림을 '삭제했습니다'로 덮지 않게
     if (e && e.code) remote().deleteQuiz(e.code, e.ownerKey);
     flash("삭제했습니다.");
@@ -6104,7 +6569,7 @@ function ExamMaker() {
     const e = exams.find((x) => x.id === id);
     if (!e) return;
     const g = genOf(e); if (g && g.st === "busy" && !e.code) return flash(BUSY_MSG);
-    const copy = normalizeExam({ ...JSON.parse(JSON.stringify(e)), gen: undefined, genAutoShare: undefined, id: uid(), title: `${e.title || "제목 없음"} (복사본)`, code: null, ownerKey: null, sharedHash: null, sharedAt: null, createdAt: Date.now(), updatedAt: Date.now() });
+    const copy = normalizeExam({ ...JSON.parse(JSON.stringify(e)), gen: undefined, genAutoShare: undefined, keep: false, id: uid(), title: `${e.title || "제목 없음"} (복사본)`, code: null, ownerKey: null, sharedHash: null, sharedAt: null, createdAt: Date.now(), updatedAt: Date.now() });
     copy.questions = copy.questions.map((q) => ({ ...q, id: uid() }));
     if (!(await persist([copy, ...exams]))) return;
     flash("복제했습니다.");
@@ -6113,7 +6578,7 @@ function ExamMaker() {
   /* 관리자 › 시험지 탭의 "복제": 다른 계정의 시험지를 내 시험지로(새 id, 공유 코드 없음) */
   const copyExamIn = async (e) => {
     if (!e) return;
-    const copy = normalizeExam({ ...JSON.parse(JSON.stringify(e)), gen: undefined, genAutoShare: undefined, id: uid(), title: `${e.title || "제목 없음"} (복사본)`, code: null, ownerKey: null, ownerId: undefined, ownerName: undefined, sharedHash: null, sharedAt: null, createdAt: Date.now(), updatedAt: Date.now() });
+    const copy = normalizeExam({ ...JSON.parse(JSON.stringify(e)), gen: undefined, genAutoShare: undefined, keep: false, id: uid(), title: `${e.title || "제목 없음"} (복사본)`, code: null, ownerKey: null, ownerId: undefined, ownerName: undefined, sharedHash: null, sharedAt: null, createdAt: Date.now(), updatedAt: Date.now() });
     copy.questions = copy.questions.map((q) => ({ ...q, id: uid() }));
     if (!(await persist([copy, ...exams]))) return;
     flash("내 시험지로 복제했습니다.");
@@ -6121,6 +6586,7 @@ function ExamMaker() {
 
   const importExams = async (list) => {
     const dup = list.filter((e) => e.code && exams.some((x) => x.code === e.code)).length;   // 같은 공유 코드가 이미 있으면 어느 쪽을 다시 공유해도 같은 코드를 덮어쓴다
+    list = list.map((e) => ({ ...e, keep: false }));   // 보관 표시는 서버 칸(examKeep)으로만 — 가져온 파일의 keep 은 버린다
     if (!(await persist([...list, ...exams]))) return;   // 실패면 창을 닫지 않고 실패 안내를 남김
     setImportOpen(false);
     flash(`시험지 ${list.length}개를 가져왔습니다.` + (dup ? ` 이미 있는 시험지와 공유 코드가 같은 것이 ${dup}개 있습니다(다시 공유하면 서로 덮어씁니다).` : ""));
@@ -6133,6 +6599,7 @@ function ExamMaker() {
   const loadByCode = async (codeArg) => {
     const code = cleanCode(codeArg || codeInput);
     if (code.length !== 5) return;
+    if (code.startsWith("2MH41")) return;   // 이스터에그 ②: 화면 장식이라 서버에 묻지 않는다(서버도 이 코드는 발급하지 않음)
     setBusy(true);
     setCodeErr("");
     const r = await remote().getQuiz(code);
@@ -6156,6 +6623,7 @@ function ExamMaker() {
     run0.paper = !!(saved && saved.paper) && !run0.timeLimit;   // 종이 풀이로 고른 채 나갔다 와도 유지
     run0.owner = asStr(r.owner);
     run0.preview = !!r.preview;
+    run0.masked = !!r.masked && !r.preview;   // 서버가 정답을 뺀 응시용 시험지(QUIZ_MASK): 정답은 제출 뒤 submit 응답의 key 로 받는다
     setRun(run0);
     setPicked((saved && saved.picked) || {}); setTyped((saved && saved.typed) || {});
     if (saved && (Object.keys(saved.picked || {}).length || Object.keys(saved.typed || {}).length)) flash("풀던 답을 이어서 불러왔습니다.");
@@ -6228,12 +6696,39 @@ function ExamMaker() {
     }
     if (gradePoll.current === my && cur && cur.ai > 0) setResult((r) => (r ? { ...r, aiLate: true } : r));   // 1분 안에 안 끝남: '채점 중' 대신 늦어진다는 안내로
   };
+  /* 문항 하나 채점(브라우저 표시용). aiGrade = 서버가 AI 로 다시 매기는 풀이 */
+  const gradeRow = (q, mine, t, aiGrade) => {
+    if (q.type === "short") { const acc = String(q.answerText || "").split("|").map(normAns).filter(Boolean); const ok = !!t && acc.includes(normAns(t)); return aiGrade && !ok && t && acc.length ? { q, mine: [], typed: t, ok: false, pending: true, g: "w" } : { q, mine: [], typed: t, ok }; }
+    if (q.type === "essay") return aiGrade && t && String(q.answerText || "").trim() ? { q, mine: [], typed: t, ok: false, pending: true, g: "w" } : !t ? { q, mine: [], typed: t, ok: false } : { q, mine: [], typed: t, ok: false, pending: true };   // 빈 답은 틀림, 모범 답안이 없으면 선생님 채점
+    return { q, mine, ok: mine.length > 0 && sameSet(mine, q.answers) };
+  };
+  /* 정답 뺀 응시용 시험지: 제출 응답의 정답(key)으로 시험지·결과 화면을 채우고 다시 매긴다(서버 채점 값은 이어서 applyGrade 가 덮음) */
+  const addRecent = (rn, score, total) => {
+    const mk = String((user && user.id) || "");   // 계정별 키(loadMine 과 같게)
+    setRecent((cur) => {
+      const next = [{ code: rn.code, title: rn.title, owner: rn.owner || "", subject: rn.subject || "", score, total, at: Date.now() }, ...cur.filter((r) => r.code !== rn.code)].slice(0, 8);
+      store.set("recent:" + mk, JSON.stringify(next));
+      return next;
+    });
+  };
+  const applyKey = (p, key) => {
+    const vr = p.view && p.view.run, vres = p.view && p.view.result;
+    if (!vr || !vr.masked || !vres || !Array.isArray(key)) return;
+    const kr = runWithKey(vr, key), by = new Map(kr.questions.map((q) => [String(q.id), q]));
+    const rows = vres.rows.map((row) => { const q = by.get(String(row.q.id)); return q ? gradeRow(q, row.mine || [], row.typed === undefined ? "" : row.typed, true) : row; });
+    const pn = rows.filter((x) => x.pending).length, score = rows.filter((x) => x.ok).length, total = rows.length - pn;
+    const same = (r) => r && r.code === p.code && r.startedAt === vr.startedAt;
+    setRun((r) => (same(r) && r.masked ? { ...kr, paper: r.paper } : r));
+    setResult((r) => (r && r.keyWait ? { ...r, rows, score, total, pending: pn, keyWait: false, noKey: false } : r));
+    addRecent(kr, score, total);
+  };
   const sendResult = async (p) => {
     if (!p) return;
     setSaveState("saving");
     const sr = await remote().submit(p.code, p.entry);
     if (sr && sr.ok) {
       pendingRef.current = null; setSaveState("ok"); if (sr.id) setResultId(String(sr.id)); if (p.id) queueDrop(p.id);
+      if (sr.key) applyKey(p, sr.key);
       if (sr.grade) { applyGrade(sr.grade); if (sr.grade.ai > 0 && sr.id) pollGrade(String(sr.id), sr.grade); }
       else if (!sr.dup) setResult((r) => { if (!r) return r; const rows = r.rows.map((row) => (row.g === "w" ? (row.q.type === "essay" ? { ...row, g: undefined } : { ...row, pending: false, g: undefined }) : row)); const pn = rows.filter((x) => x.pending).length; return { ...r, rows, pending: pn, total: Math.max(1, rows.length - pn), score: rows.filter((x) => x.ok).length }; });   // 서버 채점이 꺼져 있으면 예전 표시(주관식 틀림·서술형 대기)
       else if (sr.dup && sr.id) { const r = await remote().resultAi(String(sr.id)).catch(() => null); if (r && r.ok) { applyGrade(r.grade); if (r.grade.ai > 0) pollGrade(String(sr.id), r.grade); } }
@@ -6250,20 +6745,15 @@ function ExamMaker() {
     try {
     const aiGrade = !run.partial && !run.preview && remote().kind === "server" && !!user;   // 서버가 AI 로 매기는 풀이(기록이 남는 것)
     gradePoll.current++;   // 이전 결과의 다시 묻기를 멈춤
-    const rows = run.questions.map((q) => {
-      const mine = ownGet(picked, q.id) || [];
-      const t = String(ownGet(typed, q.id) || "").trim();
-      if (q.type === "short") { const acc = String(q.answerText || "").split("|").map(normAns).filter(Boolean); const ok = !!t && acc.includes(normAns(t)); return aiGrade && !ok && t && acc.length ? { q, mine: [], typed: t, ok: false, pending: true, g: "w" } : { q, mine: [], typed: t, ok }; }
-      if (q.type === "essay") return aiGrade && t && String(q.answerText || "").trim() ? { q, mine: [], typed: t, ok: false, pending: true, g: "w" } : !t ? { q, mine: [], typed: t, ok: false } : { q, mine: [], typed: t, ok: false, pending: true };   // 빈 답은 틀림, 모범 답안이 없으면 선생님 채점
-      return { q, mine, ok: mine.length > 0 && sameSet(mine, q.answers) };
-    });
+    const rows = run.questions.map((q) => gradeRow(q, ownGet(picked, q.id) || [], String(ownGet(typed, q.id) || "").trim(), aiGrade));
+    const keyWait = !!run.masked;   // 정답 뺀 시험지: 정답을 받기 전엔 점수·정답을 안 보임
     const pendingN = rows.filter((r) => r.pending).length;
     const score = rows.filter((r) => r.ok).length;
     const total = rows.length - pendingN;   // 채점 대기(서술형)는 분모에서 뺀다
     const sec = (Date.now() - run.startedAt) / 1000;
     if (!run.partial && !run.preview) store.del(takeKey(run.code));
     const paper = !!run.paper && !run.timeLimit;
-    setResult({ rows, score, total, pending: pendingN, sec, paper });
+    setResult({ rows, score, total, pending: pendingN, sec, paper, ...(keyWait ? { keyWait: true, ...(aiGrade ? {} : { noKey: true }) } : {}) });
     setResultId(null);
     setSaveState(null);
     pendingRef.current = null;
@@ -6272,22 +6762,19 @@ function ExamMaker() {
 
     if (run.partial || run.preview) return;   // 틀린 문제 다시 풀기·출제자 미리 보기는 기록하지 않는다
     const trimmed = name.trim().slice(0, 20);
-    /* 최근 목록 + 이름 기억 (내 저장소) */
-    const nextRecent = [{ code: run.code, title: run.title, owner: run.owner || "", subject: run.subject || "", score, total, at: Date.now() }, ...recent.filter((r) => r.code !== run.code)].slice(0, 8);
-    setRecent(nextRecent);
-    const mk = String((user && user.id) || "");   // 계정별 키(loadMine 과 같게)
-    store.set("recent:" + mk, JSON.stringify(nextRecent));
-    if (trimmed) store.set("name:" + mk, trimmed);
+    /* 최근 목록 + 이름 기억 (내 저장소). 정답 뺀 시험지는 정답을 받은 뒤(applyKey) 점수와 함께 넣는다 */
+    if (!keyWait) addRecent(run, score, total);
+    if (trimmed) store.set("name:" + String((user && user.id) || ""), trimmed);
     /* 출제자에게 결과 전달. 고른 보기(m)는 섞기 전 원본 번호로 되돌려 보내고 v:2 로 표시한다 */
     const toOrig = (q, arr) => arr.map((i) => (q.perm && q.perm[i] != null ? q.perm[i] : i)).sort((a, b) => a - b);
     const srcQ = new Map(((run.src && run.src.questions) || []).map((q) => [String(q.id), q]));
-    const sigOf = (q) => { const s0 = srcQ.get(String(q.id)); return s0 ? { h: qSig(s0, run.src.options) } : {}; };
+    const sigOf = (q) => { const s0 = srcQ.get(String(q.id)); return s0 && !run.masked ? { h: qSig(s0, run.src.options) } : {}; };   // 정답 뺀 시험지는 지문(정답 포함)을 못 만들어 안 보냄
     /* 보내는 값은 예전 규칙(주관식 글자 맞춤·서술형 모두 대기): 서버 채점이 켜져 있으면 서버가 시험지로 다시 매기고, 꺼져 있으면(kv AI_GRADE=0) 이 값이 그대로 쓰인다 */
     const essN = rows.filter((r) => r.q.type === "essay").length;
     const entry = { v: 2, name: trimmed, score, total: Math.max(1, rows.length - essN), pending: essN, sec: Math.round(sec), ...(paper ? { paper: 1 } : {}), detail: rows.map((r) => ({ q: r.q.id, m: toOrig(r.q, r.mine), ok: r.ok, ...(r.typed !== undefined ? { t: r.typed.slice(0, 500) } : {}), ...(r.q.type === "essay" ? { p: true } : {}), ...sigOf(r.q) })) };
     const id = Date.now();
     entry.cid = String(id);
-    await sendResult({ code: run.code, entry, id, uid: user ? user.id : "", view: { run, result: { rows, score, total, pending: pendingN, sec, paper } } });
+    await sendResult({ code: run.code, entry, id, uid: user ? user.id : "", view: { run, result: { rows, score, total, pending: pendingN, sec, paper, ...(keyWait ? { keyWait: true } : {}) } } });
     store.del(takeKey(run.code));   // 제출 중 늦게 돈 임시 저장 타이머가 남긴 것까지 지운다
     } finally { submittingRef.current = false; }
   };
@@ -6404,7 +6891,14 @@ function ExamMaker() {
     <>
       {printSrc && <PrintModal src={printSrc} onClose={() => setPrintSrc(null)} flash={flash} />}
       {acctOpen && user && <AccountModal user={user} onClose={() => setAcctOpen(false)} onLogout={logoutNow} flash={flash} onUser={(u) => { setUser(u); const a = authGet(); if (a) authSet({ token: a.token, user: u }); }} />}
-      {navOn && <NavBar screen={screen} role={(user && user.role) || "admin"} go={navGo} onAccount={() => setAcctOpen(true)} user={user} badge={unseen} />}
+      {navOn && <NavBar screen={screen} role={(user && user.role) || "admin"} go={navGo} onAccount={() => setAcctOpen(true)} user={user} badge={unseen} trashBadge={trashSoon.length} />}
+      {trashOpen && trashOn && <TrashModal items={trashErr ? null : trash} failed={trashErr} onRetry={() => { setTrashErr(false); loadTrash(true); }} busy={trashBusy} onClose={() => setTrashOpen(false)} onRestore={restoreTrash} />}
+      {undo && (
+        <div className="em-toast em-undo" role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", marginBottom: toast ? 56 : 0, background: C.ink, color: C.bg, padding: "4px 8px 4px 18px", borderRadius: 12, fontSize: 14.5, maxWidth: "88vw", zIndex: 75, display: "flex", alignItems: "center", gap: 8 }}>
+          <span>{undo.msg}</span>
+          <button type="button" className="em-btn" onClick={undoRestore} style={{ background: "none", border: 0, color: "inherit", fontWeight: 800, textDecoration: "underline", cursor: "pointer", minHeight: 44, padding: "0 6px", font: "inherit", flex: "0 0 auto" }}>실행 취소</button>
+        </div>
+      )}
     </>
   );
 
@@ -6442,6 +6936,9 @@ function ExamMaker() {
         notes={notes}
         onOpenNote={openNote}
         onSeenAll={() => markSeen("all")}
+        cleanup={cleanup}
+        trashSoon={trashSoon}
+        onTrash={openTrash}
         mode={remote().kind}
         toast={toast}
         onSettings={() => setSettingsOpen(true)}
@@ -6486,10 +6983,14 @@ function ExamMaker() {
           onExportAll={exportAll}
           onBack={goHome}
           onReload={() => loadServerExams(user)}
+          cleanup={cleanup}
           genOf={genOf}
           onGenCancel={genCancel}
           onGenRetry={genRetry}
           onGenDismiss={genDismiss}
+          onTrash={openTrash}
+          trashSoonN={trashSoon.length}
+          onKeep={(e, k) => keepExam(e.id, k)}
         />
         {overlays}
       </>
@@ -6501,6 +7002,8 @@ function ExamMaker() {
         <EditorScreen
           draft={draft}
           setDraft={setDraft}
+          keepOn={remote().kind === "server" && user && exams.some((x) => x.id === draft.id) ? !!draft.keep : null}
+          onKeep={(k) => keepExam(draft.id, k)}
           dirty={dirty}
           busy={busy}
           onSave={() => saveDraft(false)}
