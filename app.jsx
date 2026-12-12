@@ -520,33 +520,33 @@ const localBase = {
 const localRemote = new Proxy(localBase, { get: (t, k) => (k in t ? t[k] : async () => ({ ok: false, error: "offline" })) });
 const remote = () => (syncUrl() ? serverRemote : localRemote);
 /* 계정별 하루 AI 한도를 다 썼을 때(2026-10-22 계획서 문구 그대로). 서버 lib/ailimit.js AI_LIMIT_MSG 와 같은 글 */
-const AI_LIMIT_TEXT = "오늘 AI 횟수를 다 썼어요. 내일 0시(한국 시각)에 다시 채워져요. 더 필요하면 관리자에게 말해 주세요.";
+const AI_LIMIT_TEXT = "오늘 AI 횟수를 다 썼어요. 내일 0시에 다시 채워져요.";
 const ERR = {
   network: "서버에 연결할 수 없습니다. 인터넷 연결을 확인해 주세요.",
   not_found: "그 코드로 등록된 시험지가 없습니다. 코드를 다시 확인해 주세요.",
-  bad_key: "이 시험지를 고칠 권한이 없습니다. (다른 기기에서 만든 코드)",
+  bad_key: "이 시험지를 고칠 권한이 없습니다.",
   too_big: "시험지가 너무 큽니다. 문제 수를 줄여 주세요.",
   busy: "서버가 바쁩니다. 잠시 후 다시 시도해 주세요.",
   changed: "그 사이 채점 결과가 바뀌었어요. 창을 닫고 다시 열어 주세요.",
   has_subject: "이 시험지는 이미 과목이 있어요.",
-  gen_empty: "만든 문제가 모두 정답 검증에서 걸러졌습니다. 범위를 더 구체적으로 적거나 참고 자료를 넣어 다시 시도해 주세요.",
-  report_limit: "오늘은 문항 신고를 더 할 수 없습니다(하루 20건).",
+  gen_empty: "만든 문제가 모두 정답 검증에서 빠졌습니다. 범위를 더 자세히 적거나 자료를 넣어 다시 해 주세요.",
+  report_limit: "오늘은 문항 신고를 더 할 수 없습니다.",
   timeout: "서버 응답이 너무 늦습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.",
   trashed: "휴지통으로 옮겨진 시험지입니다. 출제자에게 문의하세요.",
   need_login: "배정된 시험지라 로그인해야 풀 수 있어요.",
-  push_off: "서버에 알림(푸시) 설정이 아직 없습니다.",
-  bad_id_chars: "아이디는 한글·영문·숫자·밑줄(_)만 쓸 수 있습니다(2~30자).",
+  push_off: "서버에 알림 설정이 아직 없습니다.",
+  bad_id_chars: "아이디는 한글·영문·숫자·_ 로 2~30자만 쓸 수 있습니다.",
   weak_pw: "비밀번호는 4자 이상으로 정해 주세요.",
-  ip_limit: "이 기기(네트워크)에서는 오늘 더 가입할 수 없습니다. 내일 다시 시도하거나 관리자에게 문의하세요.",
+  ip_limit: "이 기기에서는 오늘 더 가입할 수 없습니다. 내일 다시 해 주세요.",
   gen_user_limit: AI_LIMIT_TEXT,
   ai_daily_limit: AI_LIMIT_TEXT,
   ai_full: "오늘 전체 AI 사용량이 다 찼어요. 내일 다시 시도해 주세요.",
   bad_origin: "허용되지 않은 주소에서 연 페이지입니다. 사이트 주소로 다시 열어 주세요.",
   length_required: "요청 형식이 올바르지 않습니다. 새로고침한 뒤 다시 시도해 주세요.",
   gen_disabled: "AI 생성 기능이 꺼져 있습니다. 관리자에게 문의하세요.",
-  gen_not_configured: "서버에 AI 생성 설정(API 키·비밀번호)이 없습니다. 관리자에게 문의하세요.",
+  gen_not_configured: "지금은 AI 생성을 쓸 수 없습니다. 관리자에게 문의하세요.",
   gen_limit: "오늘 AI 생성 한도를 모두 썼습니다. 내일 다시 시도해 주세요.",
-  gen_quota: "AI 사용이 잠시 몰렸습니다(무료 한도). 1분 뒤 다시 해 보고, 계속되면 내일 다시 시도해 주세요.",
+  gen_quota: "AI 사용이 잠시 몰렸습니다. 1분 뒤 다시 해 주세요.",
   refused: "이 범위로는 문제를 만들 수 없었습니다. 범위를 바꿔 보세요.",
   truncated: "결과가 너무 길어 잘렸습니다. 문제 수를 줄여 주세요.",
   gen_local: "서버가 연결되어 있어야 AI 생성을 쓸 수 있습니다.",
@@ -559,7 +559,7 @@ const ERR = {
   perm_solve: "이 계정은 문제 풀기 권한이 없습니다. 내 계정에서 관리자에게 권한을 요청하세요.",
   perm_rename: "이 계정은 이름·아이디·비밀번호 변경 권한이 없습니다. 관리자에게 권한을 요청하세요.",
   perm_custom: "이 계정은 맞춤 설정 권한이 없습니다. 관리자에게 권한을 요청하세요.",
-  req_limit: "오늘 보낼 수 있는 요청 수를 넘었습니다(권한 요청은 하루 한 번). 내일 다시 시도해 주세요.",
+  req_limit: "오늘 보낼 수 있는 요청 수를 넘었습니다. 내일 다시 해 주세요.",
   need_setup: "아직 관리자 계정이 없습니다. 관리자가 먼저 만들어야 합니다.",
   no_admin: "알림을 받을 관리자 계정이 없습니다.",
   bad_note: "알림 제목이나 내용을 적어 주세요.",
@@ -582,7 +582,7 @@ const ERR = {
   dup_id: "이미 있는 아이디입니다.",
   rename_limit: "아이디는 하루에 한 번만 바꿀 수 있어요. 내일 다시 해 주세요.",
   bad_teacher: "담당 선생님 아이디가 없습니다.",
-  self_delete: "자기 계정은 지울 수 없습니다(다른 관리자가 지워야 합니다).",
+  self_delete: "자기 계정은 지울 수 없습니다.",
   self_demote: "자기 계정의 관리자 권한은 뺄 수 없습니다.",
   self_disable: "자기 계정은 정지할 수 없습니다.",
   already_setup: "이미 관리자가 있습니다. 로그인해 주세요.",
@@ -592,7 +592,7 @@ const ERR = {
   closed: "응시가 마감된 시험지입니다.",
   /* 서버(worker/src/index.js) 가 내는 나머지 코드 */
   corrupt: "시험지 데이터가 손상되어 열 수 없습니다.",
-  bad_quiz: "시험지 형식이 올바르지 않습니다(문제·보기를 확인해 주세요).",
+  bad_quiz: "시험지 형식이 올바르지 않습니다. 문제와 보기를 확인해 주세요.",
   bad_exam: "시험지 데이터가 비어 있습니다.",
   bad_entry: "채점 결과가 올바르지 않습니다.",
   bad_worksheet: "문제지 이름은 한글·영문·숫자·_ 로 적어 주세요.",
@@ -2020,7 +2020,7 @@ function AssignModal({ exam, onClose, flash }) {
     <Modal title={`배정 · ${exam.title || "제목 없음"}`} onClose={onClose}>
       <p style={{ fontSize: 13.5, color: C.sub, margin: "0 0 12px", lineHeight: 1.5 }}>코드 <b>{exam.code}</b>. 배정한 학생에게 알림이 가고, 홈 "풀어야 할 시험"에 마감·안내문과 함께 나타나며 완료율에 들어갑니다.</p>
       <div style={{ background: C.field, border: `1px solid ${C.line}`, borderRadius: 14, padding: "12px 14px", marginBottom: 14 }}>
-        <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 8 }}>배정 조건 <span style={{ color: C.sub, fontWeight: 400, fontSize: 13 }}>(선택 · 배정된 학생 모두에게 같이 적용)</span></div>
+        <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 8 }}>배정 조건 <span style={{ color: C.sub, fontWeight: 400, fontSize: 13 }}>(선택)</span></div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10 }}>
           <label style={labStyle}>마감<input type="datetime-local" className="em-in" style={{ width: "100%", boxSizing: "border-box", marginTop: 4 }} value={toLocalInput(dueAt)} onChange={(e) => setDueAt(fromLocalInput(e.target.value))} /></label>
           <label style={labStyle}>안내문<input className="em-in" style={{ width: "100%", boxSizing: "border-box", marginTop: 4 }} maxLength={200} placeholder="예: 2단원 복습, 금요일까지" value={memo} onChange={(e) => setMemo(e.target.value)} /></label>
@@ -2294,7 +2294,7 @@ function TrashModal({ items, failed, onRetry, onClose, onRestore, onPurge, busy 
   const boxStyle = { width: 22, height: 22, margin: 0, accentColor: "var(--em-accent)", cursor: "pointer", flex: "0 0 auto" };
   return (
     <Modal title="휴지통" onClose={onClose} wide>
-      <p style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.55, margin: "0 0 12px" }}>지운 시험지와, 한 달 동안 쓰지 않았거나 배정 마감 뒤 정리 기한이 지난 시험지가 여기로 옵니다. 휴지통에 들어온 지 30일이 지나고, 삭제 예정 알림을 본 날부터 7일이 지나야 영구 삭제됩니다(알림을 못 봤으면 지우지 않음, 응시 기록은 남음). 그 전에는 되살릴 수 있고, "되살리고 보관"하면 자동 정리에서 빠집니다. 휴지통에 있는 동안에는 공유 코드로 풀 수 없습니다. 날짜는 한국 시간 기준입니다.</p>
+      <p style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.55, margin: "0 0 12px" }}>지운 시험지와 오래 쓰지 않은 시험지가 여기로 옵니다. 휴지통에 있는 동안은 공유 코드로 풀 수 없어요. 30일이 지나고 삭제 예정 알림을 본 날부터 7일이 지나면 영구 삭제되며, 그 전에는 되살릴 수 있어요. "되살리고 보관"하면 자동 정리에서 빠지고, 응시 기록은 남습니다.</p>
       {items === null && !failed && <p style={{ color: C.sub }}>불러오는 중…</p>}
       {failed && <p style={{ color: C.bad, fontSize: 14.5, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>휴지통 목록을 불러오지 못했습니다. <TextBtn onClick={onRetry} style={{ fontSize: 14.5, minHeight: 44 }}>다시 시도</TextBtn></p>}
       {items && items.length === 0 && <p style={{ color: C.sub, fontSize: 14.5 }}>휴지통이 비어 있습니다.</p>}
@@ -2506,7 +2506,7 @@ function ItemAnalysis({ exam, items, reports }) {
         <button type="button" className="em-btn" aria-label="문항 분석 도움말" aria-expanded={help} onClick={() => setHelp((v) => !v)}
           style={{ width: 28, height: 28, borderRadius: 999, border: `1px solid ${C.line}`, background: help ? C.accentSoft : "none", color: C.sub, fontFamily: FONT, fontSize: 14, fontWeight: 800, cursor: "pointer", padding: 0 }}>?</button>
       </div>
-      {help && <p style={{ fontSize: 13, color: C.sub, lineHeight: 1.55, margin: "0 0 8px" }}>정답률이 낮은 문항은 다시 설명하거나 문항을 고쳐 보세요. 변별도는 점수 상위 27%와 하위 27%의 정답률 차이입니다(0.3 이상 좋음, 6명 이상일 때 표시).</p>}
+      {help && <p style={{ fontSize: 13, color: C.sub, lineHeight: 1.55, margin: "0 0 8px" }}>변별도는 상위·하위 27% 학생의 정답률 차이예요. 0.3 이상이면 좋고, 6명 이상 풀면 나옵니다.</p>}
       <div style={{ display: "grid", gap: 4 }}>
         {rows.map((r) => {
           const pct = r.rate == null ? null : Math.round(r.rate * 100);
@@ -2630,7 +2630,7 @@ function ResultsModal({ code, ownerKey, onClose, flash, exam }) {
       )}
       <div style={{ display: "grid", gap: 8 }}>
         <Btn kind="soft" onClick={load} disabled={busy}>새로고침</Btn>
-        {items && items.length > 0 && <Btn kind="soft" onClick={() => downloadFile(`응시기록_${code}.csv`, resultsCsv(exam, items), "text/csv;charset=utf-8")}>CSV로 내려받기(엑셀)</Btn>}
+        {items && items.length > 0 && <Btn kind="soft" onClick={() => downloadFile(`응시기록_${code}.csv`, resultsCsv(exam, items), "text/csv;charset=utf-8")}>CSV 내려받기</Btn>}
         {items && items.length > 0 && <Btn kind="danger" onClick={clear}>{clearAsk ? "정말 비울까요? 되돌릴 수 없어요" : "기록 비우기"}</Btn>}
         {clearAsk && <Btn kind="ghost" onClick={() => setClearAsk(false)}>취소</Btn>}
         <Btn kind="ghost" onClick={onClose}>닫기</Btn>
@@ -2852,7 +2852,7 @@ function PrintModal({ src, onClose, flash }) {
   const lab = (t) => <div style={{ fontSize: 13.5, color: C.sub, margin: "12px 0 6px" }}>{t}</div>;
   return (
     <Modal title="인쇄 · PDF 저장" onClose={onClose}>
-      <p style={{ fontSize: 14, color: C.sub, lineHeight: 1.6, margin: 0 }}>A4 시험지로 만듭니다. 문제는 2단(왼쪽 단부터 세로로)에 잘리지 않는 만큼 채우고, 안내문은 첫 장 개념 상자에{src.noKey ? " 들어갑니다. 정답표·해설은 포함되지 않습니다(문제지만)" : ", 정답표와 해설은 뒤쪽 별지에 들어갑니다"}. 열리는 인쇄 창에서 프린터 대신 <b>PDF로 저장</b>을 고르면 파일로 받을 수 있습니다.</p>
+      <p style={{ fontSize: 14, color: C.sub, lineHeight: 1.6, margin: 0 }}>A4 2단 시험지로 만듭니다{src.noKey ? ". 정답표·해설은 넣지 않아요" : ". 정답표와 해설은 뒤쪽에 들어가요"}. 인쇄 창에서 <b>PDF로 저장</b>을 고르면 파일로 받을 수 있어요.</p>
       <p style={{ fontSize: 13.5, margin: "10px 0 0", display: "flex", alignItems: "center", gap: 8 }}>양식 색 <span style={{ display: "inline-block", width: 14, height: 14, borderRadius: 4, background: LEVEL_COLOR[level] }} /> <b>{level}</b> <span style={{ color: C.sub }}>— 편집 화면 "응시 조건"의 난이도로 바뀝니다 (기초 초록 · 기본 파랑 · 발전 노랑 · 심화 빨강)</span></p>
       <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
         <CheckRow on={nameLine} onToggle={() => setNameLine((v) => !v)}><Check on={nameLine} size={20} /><span style={{ fontSize: 14.5 }}>첫 장에 이름·날짜·점수 칸</span></CheckRow>
@@ -2986,7 +2986,7 @@ async function readMaterialFile(file, maxImages) {
     return { text, images: [], info: `${zipped[3]} · 글자 ${text.length.toLocaleString()}자`, warn: text ? "" : empty };
   }
   if (["txt", "md", "csv"].includes(ext) || type.startsWith("text/")) { const text = (await file.text()).trim(); return { text, images: [], info: `텍스트 · 글자 ${text.length.toLocaleString()}자`, warn: text ? "" : empty }; }
-  if (["hwp", "doc", "ppt"].includes(ext)) return { text: "", images: [], info: "읽을 수 없음", warn: `옛 ${ext.toUpperCase()} 형식은 브라우저에서 못 읽어요. 그 프로그램에서 'PDF로 저장'(한글은 hwpx 도 가능)한 뒤 올려 주세요.` };
+  if (["hwp", "doc", "ppt"].includes(ext)) return { text: "", images: [], info: "읽을 수 없음", warn: `옛 ${ext.toUpperCase()} 형식은 브라우저에서 못 읽어요. 그 프로그램에서 PDF로 저장한 뒤 올려 주세요.` };
   return { text: "", images: [], info: "읽을 수 없음", warn: "지원하지 않는 형식이에요(사진·PDF·docx·pptx·hwpx·txt)." };
 }
 /* 서버가 준 HTML(리포트·오답노트)은 새 창 문서에 직접 쓰지 않는다: 우리가 만든 껍데기(맨 앞에 스크립트 금지 CSP) 안의 sandbox iframe 에 담는다.
@@ -3244,16 +3244,16 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
     <Modal title="AI로 문제 만들기" onClose={onClose} wide closeOnBackdrop={!busy}>
       <>
           {label("방식")}
-          <Seg value={mode} onChange={setMode} items={[["fast", "기본 (바로 만들기)"], ["pro", "고급 (Claude · 10분 안에)"]]} />
+          <Seg value={mode} onChange={setMode} items={[["fast", "기본 · 바로"], ["pro", "고급 · 10분 안에"]]} />
           <p style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.6, margin: "8px 0 12px" }}>
             {mode === "pro"
-              ? "서버의 Claude가 문제를 만들고, 다른 AI가 정답을 한 번 더 풀어 검증한 문항만 남깁니다. 요청하면 시험지 목록으로 나가고 이 시험지에 '생성 중'이 표시됩니다(그동안 편집은 잠시 막혀요). 끝나면 알림이 오고, 만든 문제가 모두 이 시험지에 바로 들어갑니다(보통 10분 안). 범위·자료·파일에 이름, 학교, 연락처 같은 개인정보는 넣지 마세요(파일 이름과 내용도 AI에 전달돼요)."
+              ? "Claude가 만들고 다른 AI가 정답을 다시 풀어 맞는 문항만 남겨요. 보통 10분 안에 끝나고, 그동안 이 시험지 편집은 잠시 막혀요. 끝나면 알림이 옵니다. 이름·학교·연락처 같은 개인정보는 넣지 마세요. 파일 이름과 내용도 AI에 보내져요."
               : genAvail
-                ? "AI(Claude Haiku, 안 되면 Gemini)가 바로 만들어 줍니다. 만든 문제는 모두 이 시험지에 바로 들어가고('새로 만든 문항' 표시, 실행 취소 한 번으로 통째로 뺄 수 있음), 편집 화면에서 자유롭게 고칠 수 있습니다. 범위·자료·파일에 이름, 학교, 연락처 같은 개인정보는 넣지 마세요(파일 이름과 내용도 AI에 전달돼요)."
-                : "기본 방식은 지금 쓸 수 없습니다(서버에 Gemini 설정 없음). 고급 방식을 골라 주세요."}
+                ? "AI가 바로 만들어 이 시험지에 넣어요. 마음에 안 들면 실행 취소로 한 번에 뺄 수 있어요. 이름·학교·연락처 같은 개인정보는 넣지 마세요. 파일 이름과 내용도 AI에 보내져요."
+                : "기본 방식은 지금 쓸 수 없습니다. 고급 방식을 골라 주세요."}
           </p>
-          <Field multiline rows={2} value={scope} onChange={setScope} placeholder={mode === "pro" ? "범위 또는 시험지 제목 (파일·사진을 올리면 비워도 됩니다)" : "범위 (예: 중2 과학 광합성 단원 — 파일을 올리면 비워도 됩니다)"} maxLength={500} autoFocus />
-          {label(`자료 파일·사진 (선택) — PDF·워드(docx)·한글(hwpx)·파워포인트(pptx)·텍스트·사진. 글자는 아래 '자료'에 들어가고, 사진과 PDF 쪽은 고급 방식에서 그림까지 읽습니다(최대 ${lim.photos}장)`)}
+          <Field multiline rows={2} value={scope} onChange={setScope} placeholder={mode === "pro" ? "범위 또는 제목 (파일을 올리면 비워도 돼요)" : "범위 (예: 중2 과학 광합성)"} maxLength={500} autoFocus />
+          {label(`자료 파일·사진 (선택) — PDF·docx·hwpx·pptx·txt·사진, ${lim.photos}장까지`)}
           <FilePick label={reading ? "읽는 중…" : "파일·사진 고르기"} accept={MAT_ACCEPT} disabled={!!reading} countText={reading || (files.length ? `파일 ${files.length}개 · 사진·쪽 ${photos.length}장` : "아직 고른 파일이 없어요")} onFiles={(fs) => { if (!reading) addFiles(fs); }} />
           {files.length > 0 && (
             <ul style={{ listStyle: "none", padding: 0, margin: "8px 0 0", display: "grid", gap: 4 }}>
@@ -3266,7 +3266,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
               ))}
             </ul>
           )}
-          {mode === "fast" && photos.length > 0 && <p style={{ fontSize: 12.5, color: C.warn, margin: "6px 0 0", lineHeight: 1.5 }}>사진·PDF 쪽 그림은 고급 방식에서만 읽어요. 기본 방식은 뽑아낸 글자('자료')만 씁니다.</p>}
+          {mode === "fast" && photos.length > 0 && <p style={{ fontSize: 12.5, color: C.warn, margin: "6px 0 0", lineHeight: 1.5 }}>그림은 고급 방식에서만 읽어요. 기본 방식은 글자만 씁니다.</p>}
           {(mode === "pro" || photos.length > 0) && server && (
             <>
               {photos.length > 0 && (
@@ -3281,14 +3281,14 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
               )}
             </>
           )}
-          <Field multiline rows={4} value={material} onChange={setMaterial} placeholder="자료 붙여넣기 (선택) — 교과서 본문이나 수업 자료를 넣으면 그 내용에서만 출제합니다. 올린 파일의 글자도 여기에 들어가요" maxLength={MAT_MAX} style={{ marginTop: 10, fontSize: 14 }} />
+          <Field multiline rows={4} value={material} onChange={setMaterial} placeholder="자료 (선택) — 넣으면 이 내용에서만 출제해요" maxLength={MAT_MAX} style={{ marginTop: 10, fontSize: 14 }} />
           {material.length > 0 && <div style={{ fontSize: 12, color: C.sub, textAlign: "right", marginTop: 2 }}>{material.length.toLocaleString()} / {MAT_MAX.toLocaleString()}자</div>}
           {label("문제 수")}
           <Seg value={custom ? "custom" : count} onChange={(v) => { if (v === "custom") { setCustom(true); setCountStr(String(count)); } else { setCustom(false); setCount(v); } }} items={[[10, "10개"], [25, "25개"], ["custom", "직접 입력"]]} />
           {custom && <input type="number" min="1" max={lim.count} placeholder={`1~${lim.count}`} value={countStr} onChange={(e) => { setCountStr(e.target.value); const n = parseInt(e.target.value, 10); if (n >= 1 && n <= lim.count) setCount(n); }} onBlur={() => setCountStr(String(count))} className="em-in" aria-label="문제 수" style={{ marginTop: 8, width: "100%", boxSizing: "border-box", fontFamily: FONT, fontSize: 15, color: C.ink, background: C.field, border: `1px solid ${C.line}`, borderRadius: 12, padding: "10px 12px" }} />}
-          {label("난이도 (인쇄 색: 기초 초록 · 기본 파랑 · 발전 노랑 · 심화 빨강)")}
+          {label("난이도")}
           <Seg value={difficulty} onChange={setDifficulty} items={[["기초", "기초"], ["기본", "기본"], ["발전", "발전"], ["심화", "심화"]]} />
-          {label(`유형 (여러 개 고르면 문제 수를 고르게 나눔${kinds.length > 1 ? ": " + kindPlan(count).map((p) => `${KIND_KO[p.kind]} ${p.count}`).join(" · ") : ""})`)}
+          {label(`유형 (여러 개면 고르게 나눔${kinds.length > 1 ? ": " + kindPlan(count).map((p) => `${KIND_KO[p.kind]} ${p.count}`).join(" · ") : ""})`)}
           <Seg value={kinds} onChange={toggleKind} items={[["single", "객관식 (정답 1개)"], ["multi", "객관식 (복수 정답)"], ["tf", "참·거짓"], ["real", "실전형 (5지선다·ㄱㄴㄷ 조합)"], ["short", "주관식"], ["essay", "서술형"]]} />
           {server && me && (
             <>
@@ -3323,7 +3323,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
           <Seg value={explainLen} onChange={setExplainLen} items={[["short", "짧게 (한 문장)"], ["normal", "보통 (2~3문장)"], ["long", "자세히 (오답 이유까지)"]]} />
           {server && (
             <>
-              {label(`교과서 (${sc.school} ${sc.grade}학년 ${sc.year}학년도 기준 · 계정 창에서 학교를 바꿀 수 있음)`)}
+              {label(`교과서 (${sc.school} ${sc.grade}학년)`)}
               {tbs.length === 0 ? (
                 <p style={{ fontSize: 13.5, color: C.sub, margin: 0 }}>이 학교의 교과서 목록이 아직 없습니다. 계정 창에서 학교를 저장하면 찾아 둡니다.</p>
               ) : (
@@ -3341,7 +3341,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
           {aiLeft && (mode === "pro" ? aiLeft.job != null : aiLeft.gen != null) && (
             <p style={{ fontSize: 13, color: (mode === "pro" ? aiLeft.job : aiLeft.gen) === 0 ? C.bad : C.sub, margin: "10px 0 0" }}>
               오늘 남은 횟수 {mode === "pro" ? `${aiLeft.job}번${photos.length && aiLeft.photo != null ? ` · 사진 ${aiLeft.photo}장` : ""}` : `${aiLeft.gen}번`}
-              <span style={{ opacity: 0.85 }}> (한국 시각 0시에 다시 채워져요)</span>
+              <span style={{ opacity: 0.85 }}> (0시에 다시 채워져요)</span>
             </p>
           )}
           <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
@@ -3470,7 +3470,7 @@ function PaperAnswerModal({ q, opts, patch, onClose, flash }) {
         ); })}
       </div>}
       {type === "short" && <Field value={q.answerText || ""} onChange={(v) => patch({ answerText: v })} placeholder="정답 (여러 개를 인정하면 | 로 구분)" maxLength={300} ariaLabel="정답" autoFocus />}
-      {type === "essay" && <Field value={q.answerText || ""} onChange={(v) => patch({ answerText: v })} placeholder="모범 답안·채점 기준 (선택)" multiline rows={3} maxLength={1000} ariaLabel="모범 답안" />}
+      {type === "essay" && <Field value={q.answerText || ""} onChange={(v) => patch({ answerText: v })} placeholder="모범 답안·채점 기준 (선택) — 학생은 채점 뒤에 봐요" multiline rows={3} maxLength={1000} ariaLabel="모범 답안" />}
       <Field value={q.explain || ""} onChange={(v) => patch({ explain: v })} placeholder="해설 (선택)" multiline rows={2} maxLength={500} style={{ marginTop: 10, fontSize: 14.5 }} ariaLabel="해설" />
       <div style={{ display: "grid", marginTop: 14 }}><Btn onClick={onClose}>완료</Btn></div>
     </Modal>
@@ -3495,7 +3495,7 @@ function PaperAiModal({ q, onClose, onApply }) {
       <Seg value={mode} onChange={(v) => { setMode(v); setErr(""); }} items={[["figure", q.svg ? "그림 다시 그리기" : "그림 생성"], ["edit", "문제 수정"]]} />
       <Field value={prompt} onChange={setPrompt} multiline rows={3} maxLength={1000} autoFocus ariaLabel="AI 에게 시킬 일" style={{ marginTop: 12, fontSize: 15 }}
         placeholder={mode === "figure" ? "예: 빗변이 5, 밑변이 3인 직각삼각형. 각 변에 길이 표시" : "예: 숫자를 바꿔 난이도를 조금 올려 줘 / 보기를 4개로 줄여 줘"} />
-      <p style={{ fontSize: 13, color: C.sub, lineHeight: 1.55, margin: "8px 0 0" }}>무료 AI(Gemini)가 이 문항을 보고 바로 반영합니다. 마음에 안 들면 편집 바의 ↶(실행 취소)로 되돌리세요. 개인정보는 넣지 마세요.</p>
+      <p style={{ fontSize: 13, color: C.sub, lineHeight: 1.55, margin: "8px 0 0" }}>AI가 이 문항을 고쳐 바로 반영해요. 마음에 안 들면 ↶ 로 되돌리세요. 개인정보는 넣지 마세요.</p>
       {err && <p role="alert" style={{ fontSize: 14, color: C.bad, margin: "10px 0 0" }}>{err}</p>}
       <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
         <Btn onClick={go} disabled={busy}>{busy ? "AI가 작업하는 중…" : "실행"}</Btn>
@@ -3564,7 +3564,7 @@ function PaperEditor({ draft, setDraft, flash, aiOk, hist, freshIds }) {
   const del = (id) => {
     if (qs.length <= 1) return flash("문항이 하나뿐이라 지울 수 없습니다.");
     setDraft((d) => ({ ...d, questions: d.questions.filter((x) => x.id !== id) }));
-    clear(); flash("문항을 지웠습니다. 되돌리려면 ↶(실행 취소)");
+    clear(); flash("문항을 지웠습니다. ↶ 로 되돌릴 수 있어요.");
   };
   const applyAi = (id, mode, r) => {
     if (mode === "figure") {
@@ -3577,11 +3577,11 @@ function PaperEditor({ draft, setDraft, flash, aiOk, hist, freshIds }) {
       patchQ(id, { text: n.text, passage: n.passage || (qs.find((x) => x.id === id) || {}).passage || "", explain: n.explain, type: n.type, options: n.type === "mc" ? n.options || DEFAULT_OPTS() : null, answers: n.answers, answerText: n.answerText });
     }
     setAiId(null);
-    flash("AI 결과를 반영했습니다. 마음에 안 들면 ↶(실행 취소)");
+    flash("AI 결과를 반영했습니다. ↶ 로 되돌릴 수 있어요.");
     return "";
   };
   /* 끌어서 옮기기 — 옮긴 뒤 몇 번이 됐는지 알려 주고 그 문항을 고른 상태로 */
-  const placedMsg = (list, id) => { const n = list.findIndex((x) => x.id === id); if (n >= 0) flash(`${n + 1}번 자리로 옮겼습니다. 되돌리려면 ↶(실행 취소)`); };
+  const placedMsg = (list, id) => { const n = list.findIndex((x) => x.id === id); if (n >= 0) flash(`${n + 1}번 자리로 옮겼습니다. ↶ 로 되돌릴 수 있어요.`); };
   const ds = useDragSort(
     (id, over, after) => { const next = moveById(qs, id, over, after); setDraft((d) => ({ ...d, questions: moveById(d.questions, id, over, after) })); pick(id); placedMsg(next, id); },
     (id, dir) => { const i = qs.findIndex((x) => x.id === id), j = i + dir; if (i < 0 || j < 0 || j >= qs.length) return; const next = moveById(qs, id, qs[j].id, dir > 0); setDraft((d) => ({ ...d, questions: moveById(d.questions, id, qs[j].id, dir > 0) })); placedMsg(next, id); });
@@ -3592,7 +3592,7 @@ function PaperEditor({ draft, setDraft, flash, aiOk, hist, freshIds }) {
       <div className="em-ebar" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="eb" onClick={hist.undo} disabled={!hist.canUndo} aria-label="실행 취소" title="실행 취소 (Ctrl+Z)"><PpIco n="undo" /></button>
         <button type="button" className="eb" onClick={hist.redo} disabled={!hist.canRedo} aria-label="다시 실행" title="다시 실행 (Ctrl+Y)"><PpIco n="redo" /></button>
-        <span style={{ flex: 1, fontSize: 12.5, color: C.sub, padding: "0 6px", lineHeight: 1.4 }}>문항을 눌러 고르고, 고른 문항의 글·보기를 누르면 고칩니다. ⠿ 를 끌면 순서가 바뀝니다</span>
+        <span style={{ flex: 1, fontSize: 12.5, color: C.sub, padding: "0 6px", lineHeight: 1.4 }}>문항을 누르면 고칠 수 있어요. ⠿ 를 끌면 순서가 바뀝니다</span>
         <div className="eb-add">
           <button type="button" className="eb main" onClick={() => addQ("mc")} aria-label="문제 추가" title="문제 추가 (객관식)"><PpIco n="plus" /></button>
           <button type="button" className="eb caret" onClick={() => { setMenu(false); setTypesOpen((v) => !v); }} aria-label="문제 유형 골라 추가" aria-expanded={typesOpen} title="문제 유형 골라 추가"><PpIco n="caret" /></button>
@@ -3640,7 +3640,7 @@ function PaperEditor({ draft, setDraft, flash, aiOk, hist, freshIds }) {
                 {q.svg ? (
                   <div className={"pq-fig" + (on && figOn ? " on" : "")} onClick={on ? (e) => { e.stopPropagation(); setFigOn(true); setEdit(null); setMenu(false); } : undefined}>
                     <Figure svg={q.svg} style={{ margin: 0 }} />
-                    {on && figOn && <button type="button" className="pq-trash" aria-label="그림 지우기" title="그림 지우기" onClick={(e) => { e.stopPropagation(); patchQ(q.id, { svg: "" }); setFigOn(false); flash("그림을 지웠습니다. 되돌리려면 ↶(실행 취소)"); }}><PpIco n="trash" /></button>}
+                    {on && figOn && <button type="button" className="pq-trash" aria-label="그림 지우기" title="그림 지우기" onClick={(e) => { e.stopPropagation(); patchQ(q.id, { svg: "" }); setFigOn(false); flash("그림을 지웠습니다. ↶ 로 되돌릴 수 있어요."); }}><PpIco n="trash" /></button>}
                   </div>
                 ) : ownGet(figWant, q.id) ? <div className="pq-figph">그림 자리 — {aiOk ? "⋮ › AI 사용 › 그림 생성" : "'자세히 편집'에서 그림(SVG) 넣기"}</div> : null}
                 {!ed("text") && sp.rest.length > 0 && <div className={on ? "pq-ed" : undefined} style={{ display: "block" }} onClick={on ? (e) => { e.stopPropagation(); start("text")(); } : undefined}><QRest rest={sp.rest} /></div>}
@@ -3865,6 +3865,7 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
     if (problems.length) {
       setShowProblems(true);
       flash(problems[0]);
+      setTimeout(() => { const el = document.getElementById("em-share-problems"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }, 50);   // 공유 버튼이 위로 올라가 고칠 목록(아래)이 안 보일 수 있음
       return;
     }
     const code = await onShare();
@@ -3893,8 +3894,9 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
       )}
       <div className="em-savebar">
         <span role="status" style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, color: saveSt === "fail" ? C.bad : saveSt === "saving" ? C.sub : dirty ? C.warn : C.good, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {saveSt === "saving" ? "저장 중…" : saveSt === "fail" ? "저장 못 함 · 연결을 확인하고 다시 저장해 주세요" : dirty ? "● 저장 안 된 변경 있음" : "✓ 저장됨"}
+          {saveSt === "saving" ? "저장 중…" : saveSt === "fail" ? "저장 못 함 · 연결을 확인하고 다시 저장해 주세요" : dirty ? "● 저장 안 됨" : "✓ 저장됨"}
         </span>
+        <Btn kind="soft" onClick={tryShare} disabled={busy || saveSt === "saving"} ariaLabel={busy ? "공유 중" : draft.code ? (stale ? "바뀐 내용 다시 공유" : "공유 코드 보기") : "공유하기"} style={{ width: "auto", flex: "0 0 auto", padding: "9px 14px", fontSize: 15, minHeight: 40 }}>{busy ? "공유 중…" : draft.code ? (stale ? "다시 공유" : "코드 보기") : "공유"}</Btn>
         <Btn onClick={doSave} disabled={busy || saveSt === "saving"} style={{ width: "auto", flex: "0 0 auto", padding: "9px 18px", fontSize: 15, minHeight: 40 }}>{saveSt === "saving" ? "저장 중…" : "저장하기"}</Btn>
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
@@ -3919,21 +3921,21 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
       </div>
       {view === "paper" ? <PaperEditor draft={draft} setDraft={setDraft} flash={flash} aiOk={genAvail} freshIds={fresh ? fresh.ids : null} hist={{ undo, redo, canUndo: hist.current.past.length > 0, canRedo: hist.current.future.length > 0 }} /> : <>
       <Field value={draft.title} onChange={(v) => upd({ title: v })} placeholder="시험지 제목" maxLength={80} style={{ fontSize: 21, fontWeight: 700, padding: "14px 15px", marginBottom: 10 }} />
-      <Field value={draft.desc} onChange={(v) => upd({ desc: v })} placeholder="안내문 (선택) — 응시자에게 첫 화면에서 보여줍니다" maxLength={300} multiline rows={2} style={{ marginBottom: 10, fontSize: 15 }} />
-      <Field value={draft.subject || ""} onChange={(v) => upd({ subject: v })} placeholder="과목 (선택) 예: 통합과학 — 결과 화면에서 과목별 정답률에 쓰입니다" maxLength={20} style={{ marginBottom: 10, fontSize: 15 }} ariaLabel="과목" />
+      <Field value={draft.desc} onChange={(v) => upd({ desc: v })} placeholder="안내문 (선택)" maxLength={300} multiline rows={2} style={{ marginBottom: 10, fontSize: 15 }} />
+      <Field value={draft.subject || ""} onChange={(v) => upd({ subject: v })} placeholder="과목 (선택) 예: 통합과학" maxLength={20} style={{ marginBottom: 10, fontSize: 15 }} ariaLabel="과목" />
       <Card style={{ padding: "12px 14px", marginBottom: 22 }}>
         <div style={{ fontSize: 13.5, fontWeight: 700, color: C.inkMid, marginBottom: 6 }}>응시 조건 (선택)</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
           <label style={labStyle}>제한 시간(분)<input type="number" min="0" max="300" className="em-in" style={inStyle} value={draft.timeLimit || ""} placeholder="없음" onChange={(e) => upd({ timeLimit: Math.max(0, Math.min(300, parseInt(e.target.value, 10) || 0)) })} /></label>
           <label style={labStyle}>응시 시작<input type="datetime-local" className="em-in" style={inStyle} value={toLocalInput(draft.openAt)} onChange={(e) => upd({ openAt: fromLocalInput(e.target.value) })} /></label>
           <label style={labStyle}>응시 마감<input type="datetime-local" className="em-in" style={inStyle} value={toLocalInput(draft.closeAt)} onChange={(e) => upd({ closeAt: fromLocalInput(e.target.value) })} /></label>
-          <label style={labStyle}>난이도 (인쇄 색)<select className="em-in" style={inStyle} value={draft.level || "기본"} onChange={(e) => upd({ level: e.target.value })} aria-label="난이도">{LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
+          <label style={labStyle}>난이도<select className="em-in" style={inStyle} value={draft.level || "기본"} onChange={(e) => upd({ level: e.target.value })} aria-label="난이도">{LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
         </div>
-        <div style={{ fontSize: 12.5, color: C.sub, marginTop: 8, lineHeight: 1.5 }}>비워 두면 제한 없음. 시작 전·마감 뒤에는 코드로 열 수 없습니다(출제자는 언제나 열림). 시간이 끝나면 자동 제출됩니다.</div>
+        <div style={{ fontSize: 12.5, color: C.sub, marginTop: 8, lineHeight: 1.5 }}>비워 두면 제한 없음. 시작 전·마감 뒤에는 코드로 열 수 없고, 시간이 끝나면 자동 제출됩니다.</div>
       </Card>
 
       <h3 style={{ fontSize: 17, fontWeight: 700, margin: "0 0 4px" }}>문제</h3>
-      <p style={{ fontSize: 13.5, color: C.sub, margin: "0 0 12px", lineHeight: 1.5 }}>문항마다 유형(객관식·주관식·서술형)을 고릅니다. 객관식 보기는 기본 5개이고 복수 정답은 보기의 절반까지입니다. 해설을 적으면 채점 결과에서 보여줍니다.</p>
+      <p style={{ fontSize: 13.5, color: C.sub, margin: "0 0 12px", lineHeight: 1.5 }}>문항마다 유형을 고르세요. 복수 정답은 보기의 절반까지입니다.</p>
 
       <div style={{ display: "grid", gap: 12 }}>
         {draft.questions.map((q, qi) => (
@@ -3949,14 +3951,14 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
             </div>
             <div style={{ margin: "0 0 10px" }}><Seg value={q.type || "mc"} onChange={(v) => setQType(qi, v)} items={[["mc", "객관식"], ["short", "주관식"], ["essay", "서술형"]]} /></div>
             {(q.passage || ownGet(pasOpen, q.id)) && (
-              <Field value={q.passage || ""} onChange={(v) => setQPassage(qi, v)} placeholder="지문 (같은 지문을 이어지는 문항에도 넣으면 화면·인쇄에서 한 번만 보입니다)" multiline rows={4} maxLength={4000} style={{ marginBottom: 8, fontSize: 14.5, background: C.lineSoft }} ariaLabel={`${qi + 1}번 지문`} />
+              <Field value={q.passage || ""} onChange={(v) => setQPassage(qi, v)} placeholder="지문 (이어지는 문항에 같은 지문이면 한 번만 보여요)" multiline rows={4} maxLength={4000} style={{ marginBottom: 8, fontSize: 14.5, background: C.lineSoft }} ariaLabel={`${qi + 1}번 지문`} />
             )}
             <Field value={q.text} onChange={(v) => setQ(qi, { text: v })} placeholder="문제를 입력하세요" multiline />
             {q.svg && !ownGet(figOpen, q.id) && <Figure svg={q.svg} />}
             <div style={{ marginTop: 6 }}><TextBtn tone="sub" onClick={() => setFigOpen({ ...figOpen, [q.id]: !ownGet(figOpen, q.id) })} style={{ padding: 0, fontSize: 13 }}>{ownGet(figOpen, q.id) ? "그림 코드 닫기" : q.svg ? "그림(SVG) 고치기" : "그림(SVG) 넣기"}</TextBtn>{!q.passage && !ownGet(pasOpen, q.id) && <TextBtn tone="sub" onClick={() => { setPasOpen({ ...pasOpen, [q.id]: true }); if (qi > 0 && draft.questions[qi - 1].passage) setQ(qi, { passage: draft.questions[qi - 1].passage }); }} style={{ padding: 0, fontSize: 13, marginLeft: 10 }}>지문 넣기{qi > 0 && draft.questions[qi - 1].passage ? " (앞 문항과 같은 지문)" : ""}</TextBtn>}</div>
             {ownGet(figOpen, q.id) && (
               <div style={{ marginTop: 6 }}>
-                <Field value={q.svg || ""} onChange={(v) => setQ(qi, { svg: sanitizeSvg(v) || (v.trim() ? q.svg : "") })} placeholder={'<svg viewBox="0 0 320 200" ...> … </svg>  (도형·그래프·표. AI가 만든 문제는 자동으로 들어옵니다)'} multiline rows={4} maxLength={20000} style={{ fontSize: 12.5, fontFamily: "ui-monospace, Consolas, monospace" }} ariaLabel={`${qi + 1}번 그림 코드`} />
+                <Field value={q.svg || ""} onChange={(v) => setQ(qi, { svg: sanitizeSvg(v) || (v.trim() ? q.svg : "") })} placeholder={'<svg viewBox="0 0 320 200" ...> … </svg>'} multiline rows={4} maxLength={20000} style={{ fontSize: 12.5, fontFamily: "ui-monospace, Consolas, monospace" }} ariaLabel={`${qi + 1}번 그림 코드`} />
                 <Figure svg={q.svg} />
               </div>
             )}
@@ -3964,7 +3966,7 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
               <Field value={q.answerText || ""} onChange={(v) => setQ(qi, { answerText: v })} placeholder="정답 (여러 개를 인정하면 | 로 구분) 예: 이온 결합|이온결합" maxLength={300} style={{ marginTop: 10, fontSize: 15 }} ariaLabel={`${qi + 1}번 정답`} />
             )}
             {q.type === "essay" && (
-              <Field value={q.answerText || ""} onChange={(v) => setQ(qi, { answerText: v })} placeholder="모범 답안·채점 기준 (선택) — 학생에게는 채점 후 보입니다" multiline rows={3} maxLength={1000} style={{ marginTop: 10, fontSize: 14.5 }} ariaLabel={`${qi + 1}번 모범 답안`} />
+              <Field value={q.answerText || ""} onChange={(v) => setQ(qi, { answerText: v })} placeholder="모범 답안·채점 기준 (선택) — 학생은 채점 뒤에 봐요" multiline rows={3} maxLength={1000} style={{ marginTop: 10, fontSize: 14.5 }} ariaLabel={`${qi + 1}번 모범 답안`} />
             )}
             {(q.type || "mc") === "mc" && q.options && (
               <div style={{ marginTop: 12, padding: 12, background: C.lineSoft, borderRadius: 10 }}>
@@ -4018,15 +4020,15 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
         <CheckRow on={keepOn} onToggle={() => onKeep(!keepOn)} padding={16} style={{ alignItems: "flex-start", gap: 12, marginTop: 10, borderRadius: 14, background: C.card }}>
           <Check on={keepOn} />
           <div>
-            <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>보관(자동 정리 안 함)</div>
-            <div style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.5 }}>한 달 동안 쓰지 않거나 배정 마감이 지나도 휴지통으로 옮기지 않습니다. 바로 적용되고 저장하지 않아도 됩니다.</div>
+            <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>보관하기</div>
+            <div style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.5 }}>오래 안 쓰거나 배정 마감이 지나도 휴지통으로 옮기지 않아요. 바로 적용됩니다.</div>
           </div>
         </CheckRow>
       )}
       </>}
 
       {showProblems && problems.length > 0 && (
-        <div style={{ marginTop: 18, padding: "12px 14px", background: C.warnSoft, border: `1px solid ${C.warnLine}`, borderRadius: 12 }}>
+        <div id="em-share-problems" style={{ marginTop: 18, padding: "12px 14px", background: C.warnSoft, border: `1px solid ${C.warnLine}`, borderRadius: 12 }}>
           <div style={{ fontSize: 14, fontWeight: 700, color: C.warn, marginBottom: 6 }}>공유하기 전에 고쳐 주세요</div>
           <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, color: C.inkMid, lineHeight: 1.7 }}>
             {problems.map((p, i) => (
@@ -4040,18 +4042,15 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
         {!draft.code && draft.autoShare !== undefined && (
           <CheckRow on={!!draft.autoShare} onToggle={() => setDraft((d) => ({ ...d, autoShare: !d.autoShare }))}>
             <Check on={!!draft.autoShare} size={20} />
-            <span style={{ fontSize: 14.5, lineHeight: 1.45 }}>저장할 때 공유 코드 바로 만들기<span style={{ display: "block", fontSize: 12.5, color: C.sub }}>끄면 저장만 하고, 나중에 '공유하기'로 코드를 만듭니다</span></span>
+            <span style={{ fontSize: 14.5, lineHeight: 1.45 }}>저장할 때 공유 코드 바로 만들기</span>
           </CheckRow>
         )}
-        <Btn onClick={tryShare} disabled={busy}>
-          {busy ? "공유 코드 만드는 중…" : draft.code ? (stale ? "변경 내용 다시 공유하기" : "공유 코드 보기") : "공유하기"}
-        </Btn>
       </div>
 
       {shareCode && (
         <Modal title="공유 코드" onClose={() => setShareCode(null)}>
           <p style={{ fontSize: 14.5, color: C.sub, lineHeight: 1.6, margin: "0 0 16px" }}>
-            친구에게 이 페이지 주소와 아래 코드를 함께 보내세요. 친구는 “코드로 문제 풀기”에 코드를 넣으면 됩니다. 나중에 문제를 고치면 “다시 공유하기”를 눌러야 반영됩니다.
+            이 사이트 주소와 코드를 보내면 '코드로 문제 풀기'에서 열 수 있어요. 문제를 고친 뒤에는 '다시 공유'를 눌러야 반영됩니다.
           </p>
           <div style={{ textAlign: "center", background: C.accentSoft, border: `1px solid ${C.line}`, borderRadius: 12, padding: "18px 12px", fontSize: 34, fontWeight: 800, letterSpacing: "0.14em", color: C.accent, marginBottom: 16 }}>
             {shareCode}
@@ -4096,7 +4095,7 @@ function CodeScreen({ codeInput, setCodeInput, codeErr, busy, onLoad, onBack, to
   return (
     <Shell back="홈으로" backTo={onBack} toast={toast}>
       <h2 style={{ fontSize: 25, fontWeight: 800, margin: "0 0 8px" }}>풀기</h2>
-      <p style={{ fontSize: 15.5, color: C.sub, lineHeight: 1.6, margin: "0 0 20px" }}>받은 다섯 자리 코드(예: 7F3KM)를 넣으면 시험지가 열립니다.</p>
+      <p style={{ fontSize: 15.5, color: C.sub, lineHeight: 1.6, margin: "0 0 20px" }}>받은 다섯 자리 코드를 넣으세요.</p>
       <Card>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
           <span style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: "0.12em", color: C.accent }}>시험 코드 입력</span>
@@ -4291,7 +4290,7 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
       {run.desc && <p style={{ fontSize: 15, color: C.inkMid, lineHeight: 1.6, margin: "0 0 10px", whiteSpace: "pre-wrap" }}>{run.desc}</p>}
       <p style={{ fontSize: 14.5, color: C.sub, margin: "0 0 14px" }}>
         {run.owner ? `${run.owner} 출제 · ` : ""}{run.partial ? "틀린 문제만 다시 풉니다 · " : ""}문제 {run.questions.length}개{run.timeLimit ? ` · 제한 ${run.timeLimit}분` : ""}{multi ? " · 정답이 여러 개인 문제가 있습니다" : ""}{run.preview ? " · 응시 기간 밖(출제자 미리 보기)" : ""}
-        {onPrint && !run.partial && <> · <TextBtn onClick={() => onPrint(printQ, true)} style={{ padding: "10px 0", margin: "-10px 0", minHeight: 0, fontSize: 14 }}>문제지 인쇄·PDF (정답 없음)</TextBtn></>}
+        {onPrint && !run.partial && <> · <TextBtn onClick={() => onPrint(printQ, true)} style={{ padding: "10px 0", margin: "-10px 0", minHeight: 0, fontSize: 14 }}>문제지 인쇄·PDF</TextBtn></>}
         {onPrint && !run.partial && printFull && !run.masked && <> · <TextBtn tone="sub" onClick={() => onPrint(printQ, false)} style={{ padding: "10px 0", margin: "-10px 0", minHeight: 0, fontSize: 14 }}>정답 포함 인쇄</TextBtn></>}
         {loggedIn && onManualDone && !run.partial && !run.preview && <> · <TextBtn onClick={() => setManual(true)} style={{ padding: "10px 0", margin: "-10px 0", minHeight: 0, fontSize: 14 }}>결과 직접 입력</TextBtn></>}
       </p>
@@ -4319,7 +4318,7 @@ function TakeScreen({ run, picked, togglePick, typed, setTyped, name, setName, o
       </div>
 
       {!run.partial && !loggedIn && (
-        <Field value={name} onChange={(v) => setName(v)} placeholder="이름 (선택) — 출제자에게 결과가 전달됩니다" maxLength={20} style={{ marginBottom: 14, fontSize: 15 }} />
+        <Field value={name} onChange={(v) => setName(v)} placeholder="이름 (선택) — 출제자에게 보여요" maxLength={20} style={{ marginBottom: 14, fontSize: 15 }} />
       )}
 
       {view === "paper" ? (
@@ -4459,7 +4458,7 @@ function PersonalExplain({ resultId, qid }) {
   );
   return (
     <div style={{ marginTop: 8 }}>
-      <TextBtn onClick={go} disabled={st.busy} style={{ padding: 0, fontSize: 14 }}>{st.busy ? "개인 해설 쓰는 중… (보통 30초 안)" : "개인 해설 — 내 답 기준으로 다시 설명"}</TextBtn>
+      <TextBtn onClick={go} disabled={st.busy} style={{ padding: 0, fontSize: 14 }}>{st.busy ? "개인 해설 쓰는 중…" : "개인 해설 받기"}</TextBtn>
       {st.err && <p role="alert" style={{ fontSize: 13, color: C.bad, margin: "4px 0 0" }}>{st.err}</p>}
     </div>
   );
@@ -4591,7 +4590,7 @@ function ResultScreen({ run, result, onRetryWrong, onRetryAll, onHome, flash, to
               </div>
               <QCardText text={branchText(q.text, rnums[qi])} svg={q.svg} />
               {pending && g === "w" && result.aiLate && <p style={{ fontSize: 13.5, color: C.sub, margin: "0 0 8px", lineHeight: 1.5 }}>채점이 늦어지고 있어요. 잠시 뒤 지난 결과에서 확인해 주세요.</p>}{/* 폴링 1분이 끝나도 남은 AI 채점(뱃지는 줄바꿈이 안 돼 짧게) */}
-              {!hm && why && (g === "o" || g === "p" || g === "x" || g === "n") && <p style={{ fontSize: 13.5, color: C.sub, margin: "0 0 8px", lineHeight: 1.5 }}>{g === "n" ? why : `AI 채점 이유: ${why}`}{g !== "n" && loggedIn && run.code && !readOnly ? " · 이상하면 아래 '신고'에서 4번(채점 결과가 이상해요)" : ""}</p>}
+              {!hm && why && (g === "o" || g === "p" || g === "x" || g === "n") && <p style={{ fontSize: 13.5, color: C.sub, margin: "0 0 8px", lineHeight: 1.5 }}>{g === "n" ? why : `AI 채점 이유: ${why}`}{g !== "n" && loggedIn && run.code && !readOnly ? " · 이상하면 아래 '신고'로 알려 주세요" : ""}</p>}
               {textQ && (
                 <div style={{ display: "grid", gap: 8, marginBottom: 6 }}>
                   <div style={{ padding: "10px 12px", border: `1px solid ${pending ? C.line : ok ? C.good : C.bad}`, background: pending ? C.field : ok ? C.goodSoft : C.badSoft, borderRadius: 10, fontSize: 15, whiteSpace: "pre-wrap" }}><span style={{ fontSize: 12.5, color: C.sub, display: "block" }}>내 답</span>{t || "(비어 있음)"}</div>
@@ -4896,13 +4895,13 @@ function StudyScreen({ onBack, flash, toast, user }) {
       {open && <Card style={{ marginBottom: 16 }}>
         <div style={{ fontSize: 14, color: C.sub, marginBottom: 6 }}>문제지 이름 (예: 통합과학_2학기_2차)</div>
         <Field value={wsName} onChange={setWsName} placeholder="과목_학기_회차" ariaLabel="문제지 이름" />
-        <div style={{ fontSize: 14, color: C.sub, margin: "12px 0 6px" }}>과목 (분석 리포트의 과목별 정답률에 쓰여요)</div>
+        <div style={{ fontSize: 14, color: C.sub, margin: "12px 0 6px" }}>과목</div>
         <Field value={wsSubj === null ? guessSubject(wsName) : wsSubj} onChange={setWsSubj} placeholder="예: 통합과학" ariaLabel="과목" maxLength={20} list="sh-subjects" />
         <datalist id="sh-subjects">{SH_SUBJECTS.map((s) => <option key={s} value={s} />)}</datalist>
         <div style={{ fontSize: 14, color: C.sub, margin: "12px 0 6px" }}>찍은 범위</div>
         <Seg value={wsScope} onChange={setWsScope} items={[["wrong", "틀린 문제만"], ["full", "시험지 전체"]]} />
         <div style={{ fontSize: 12.5, color: C.sub, marginTop: 6, lineHeight: 1.5 }}>{wsScope === "full" ? "맞은 문제까지 다 찍었으면: 정답률·평균·주간 그래프에도 들어가요." : "틀린 문제만 찍었으면: 정답률에는 넣지 않고 약한 단원을 찾는 데만 써요."}</div>
-        <div style={{ fontSize: 14, color: C.sub, margin: "12px 0 6px" }}>사진 (여러 장, 페이지 순서대로)</div>
+        <div style={{ fontSize: 14, color: C.sub, margin: "12px 0 6px" }}>사진 (페이지 순서대로)</div>
         <FilePick inputRef={fileRef} count={files.length} onFiles={setFiles} />
         {files.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>{files.map((f, i) => <img key={i} src={fileUrls[i]} alt={f.name} style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8, border: `1px solid ${C.line}` }} />)}</div>}
         <div style={{ marginTop: 12, display: "flex", alignItems: "center", gap: 10 }}>
@@ -5004,11 +5003,11 @@ function LoginScreen({ needSetup, onDone, toast, flash }) {
         </div>
       </div>
       <p style={{ fontSize: 15.5, color: C.sub, lineHeight: 1.6, margin: "0 0 20px" }}>
-        {needSetup ? "처음 실행입니다. 관리자 계정을 만들어 주세요. 이 계정으로 선생님·학생 계정을 등록합니다." : signup ? "회원가입하면 바로 문제 풀기·만들기·공유·오답노트·분석 리포트를 쓸 수 있습니다. AI 기능은 하루에 쓸 수 있는 횟수가 있습니다." : "아이디와 비밀번호로 들어갑니다. 계정이 없으면 회원가입하세요."}
+        {needSetup ? "처음 실행입니다. 관리자 계정을 만들어 주세요. 이 계정으로 선생님·학생 계정을 등록합니다." : signup ? "가입하면 바로 문제를 만들고 풀 수 있어요." : "아이디와 비밀번호로 들어갑니다. 계정이 없으면 회원가입하세요."}
       </p>
       <Card>
         <div style={{ display: "grid", gap: 10 }}>
-          {(needSetup || signup) && <Field value={name} onChange={setName} placeholder="이름 (표시용)" ariaLabel="이름" autoFocus />}
+          {(needSetup || signup) && <Field value={name} onChange={setName} placeholder="이름" ariaLabel="이름" autoFocus />}
           <Field value={id} onChange={setId} placeholder="아이디 (한글·영문·숫자 2~30자)" ariaLabel="아이디" autoFocus={!signup && !needSetup} />
           <Field type="password" value={pw} onChange={setPw} placeholder={signup ? "비밀번호 (4자 이상)" : "비밀번호"} onEnter={signup ? undefined : go} ariaLabel="비밀번호" />
           {signup && <Field type="password" value={pw2} onChange={setPw2} placeholder="비밀번호 확인" onEnter={go} ariaLabel="비밀번호 확인" />}
@@ -5099,7 +5098,7 @@ function AccountModal({ user, onClose, onLogout, flash, onUser }) {
         <Avatar size={52} />
         <p style={{ fontSize: 15, margin: 0, lineHeight: 1.5 }}><b>{user.name}</b> <Badge tone="accent">{ROLE_KO[user.role] || user.role}</Badge><br /><span style={{ color: C.sub, fontSize: 13.5 }}>{user.id}</span></p>
       </div>
-      <div style={{ fontSize: 13.5, color: C.sub, margin: "4px 0 6px" }}>학교 · 학년 · 학년도 <span style={{ fontSize: 12 }}>(AI 문제의 교과서 자동 선택에 쓰임)</span></div>
+      <div style={{ fontSize: 13.5, color: C.sub, margin: "4px 0 6px" }}>학교 · 학년 · 학년도</div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 72px 84px auto", gap: 6, marginBottom: schMsg ? 4 : 12 }}>
         <Field value={sch.school} onChange={(v) => setSch({ ...sch, school: v })} placeholder="학교 (예: 상현고)" ariaLabel="학교" maxLength={40} style={{ fontSize: 14.5 }} onEnter={saveSchool} />
         <select value={sch.grade} onChange={(e) => setSch({ ...sch, grade: Number(e.target.value) })} className="em-in" aria-label="학년" style={{ fontFamily: FONT, fontSize: 14.5, color: C.ink, background: C.field, border: `1px solid ${C.line}`, borderRadius: 12, padding: "10px 8px" }}>{[1, 2, 3].map((g) => <option key={g} value={g}>{g}학년</option>)}</select>
@@ -5126,7 +5125,7 @@ function AccountModal({ user, onClose, onLogout, flash, onUser }) {
           </div>
           <p style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.5, background: C.field, border: `1px solid ${C.line}`, borderRadius: 12, padding: "10px 12px", margin: "0 0 12px" }}>비밀번호 바꾸기 · 이 기기로 알림 받기 · 오늘 AI 사용량은 HEO Works 내 계정에서 할 수 있어요. <a href={HUB_URL} target="_blank" rel="noopener" style={{ color: C.accent, fontWeight: 700, whiteSpace: "nowrap" }}>HEO Works 열기 ›</a></p>
           <OldPushOff flash={flash} />
-          <div style={{ fontSize: 13.5, color: C.sub, margin: "4px 0 6px" }}>학습 범위 · 개인 맞춤 지시{can(user, "custom") ? "" : " (권한 없음)"} <span style={{ fontSize: 12 }}>(AI 문제 만들기에 자동으로 반영)</span></div>
+          <div style={{ fontSize: 13.5, color: C.sub, margin: "4px 0 6px" }}>학습 범위 · 개인 맞춤 지시{can(user, "custom") ? "" : " (권한 없음)"}</div>
           <div style={{ display: "grid", gap: 6, marginBottom: 12 }}>
             <Field value={pscope} onChange={setPscope} placeholder="범위 예: 고1 통합과학 2단원, 한국사 1-1" ariaLabel="학습 범위" maxLength={200} style={{ fontSize: 14.5 }} />
             <Field value={pprompt} onChange={setPprompt} placeholder="맞춤 지시 예: 해설은 쉬운 말로 길게, 계산 문제는 풀이 과정까지, 영어 지시문은 한국어로" ariaLabel="개인 맞춤 지시" multiline rows={3} maxLength={1000} style={{ fontSize: 14 }} />
@@ -5135,7 +5134,7 @@ function AccountModal({ user, onClose, onLogout, flash, onUser }) {
           </div>
           {locked.length > 0 && (
             <>
-              <div style={{ fontSize: 13.5, color: C.sub, margin: "4px 0 6px" }}>관리자에게 권한 요청 <span style={{ fontSize: 12 }}>(하루 1회, 관리자에게 알림이 갑니다)</span></div>
+              <div style={{ fontSize: 13.5, color: C.sub, margin: "4px 0 6px" }}>관리자에게 권한 요청 <span style={{ fontSize: 12 }}>(하루 1회)</span></div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
                 {locked.map((k) => <button key={k} type="button" className="em-btn" aria-pressed={!!reqSel[k]} onClick={() => setReqSel({ ...reqSel, [k]: !reqSel[k] })} style={{ fontFamily: FONT, fontSize: 13, fontWeight: 600, padding: "6px 10px", borderRadius: 999, cursor: "pointer", border: `1.5px solid ${reqSel[k] ? C.accent : C.line}`, background: reqSel[k] ? C.accentSoft : C.field, color: reqSel[k] ? C.accent : C.sub }}>{reqSel[k] ? "✓ " : "🔒 "}{lockKo[k]}</button>)}
               </div>
@@ -5850,7 +5849,7 @@ function WrongRemakeModal({ items, studentId, user, onClose, onPractice, onSave,
     <Modal title="오답 변형 문제 만들기" onClose={onClose} wide>
       {!src ? (
         <>
-          <p style={{ fontSize: 14, color: C.sub, lineHeight: 1.55, margin: "0 0 12px" }}>시험지를 고르면 틀린 문항이 미리 체크됩니다. 같은 개념으로 문제를 살짝 바꿔 답이 달라진 변형 문제를 다시 풉니다.</p>
+          <p style={{ fontSize: 14, color: C.sub, lineHeight: 1.55, margin: "0 0 12px" }}>시험지를 고르면 틀린 문항이 체크돼요.</p>
           {exams.length === 0 && <p style={{ color: C.sub, fontSize: 14.5 }}>아직 푼 시험지 기록이 없습니다.</p>}
           <div style={{ display: "grid", gap: 6, marginBottom: 14 }}>
             {exams.map((it) => (
@@ -5890,8 +5889,8 @@ function WrongRemakeModal({ items, studentId, user, onClose, onPractice, onSave,
           <Seg value={how} onChange={(v) => (v === "ai" && !aiOk ? flash(ERR.perm_solve) : setHow(v))} items={[["ai", "문제 살짝 바꾸기 (AI)"], ["shuffle", "보기 순서만 섞기"]]} />
           <p style={{ fontSize: 13, color: C.sub, lineHeight: 1.55, margin: "8px 0 12px" }}>
             {how === "ai"
-              ? "같은 개념·난이도로 숫자·조건·대상을 조금 바꿔 답이 달라지게 만듭니다. 참/거짓은 진술이 바뀌어 참·거짓이 뒤집히고, 주관식·서술형은 새 정답·모범 답안이 붙습니다. 지문·그림은 그대로입니다(AI 생성 1회, 몇 초 걸림)."
-              : "문제는 그대로, 보기 순서만 바꿔 정답 번호가 달라집니다(무료·즉시). 참/거짓·주관식·서술형은 바뀌지 않습니다."}
+              ? "같은 개념으로 숫자·조건을 조금 바꿔 답이 달라지게 만들어요. 몇 초 걸려요."
+              : "보기 순서만 섞어 정답 번호를 바꿔요. 참/거짓·주관식·서술형은 그대로예요."}
           </p>
           <div style={{ display: "grid", gap: 8 }}>
             <Btn onClick={() => go(onPractice)} disabled={busy || !chosen.length}>{busy ? "만드는 중…" : "바로 풀기 (기록 안 남음)"}</Btn>
@@ -5951,7 +5950,7 @@ function useSubjectFilter(detail, keepAll, own) {
   const sub = fam === "all" ? "" : subName && !SUBJ_FAMS.includes(subName) ? subName : fam;
   const famWide = !!(subName && SUBJ_FAMS.includes(subName));   /* 세부 칩 이름이 계열 이름과 같으면 리포트는 계열 전체로 만든다(교차 검토) */
   const srep = sub ? ((detail && detail.subjectReports) || []).find((x) => x.subject === sub) || null : null;
-  const repNote = sub ? (srep ? (srep.pending ? `${sub} 리포트를 만드는 중이에요(보통 10분 안).${srep.ready ? " 지금은 이전 리포트가 열려요." : ""}` : srep.ready ? `${sub} 리포트 · ${fmtDate(srep.updatedAt)} 기준(그 뒤 기록은 '새로 만들기'를 눌러야 반영)` : `${sub} 기록이 없어 리포트를 만들지 못했어요.`) : `${sub} 리포트는 아직 없어요. '${sub} 리포트 만들기'를 누르면 이 과목 기록만으로 따로 만들어요.`) + (famWide ? ` (과목 리포트는 '${fam}' 계열 전체 기록으로 만들어요)` : "") : "";
+  const repNote = sub ? (srep ? (srep.pending ? `${sub} 리포트를 만드는 중이에요(보통 10분 안).${srep.ready ? " 지금은 이전 리포트가 열려요." : ""}` : srep.ready ? `${sub} 리포트 · ${fmtDate(srep.updatedAt)} 기준` : `${sub} 기록이 없어 리포트를 만들지 못했어요.`) : `${sub} 리포트는 아직 없어요. '${sub} 리포트 만들기'를 누르면 이 과목 기록만으로 따로 만들어요.`) + (famWide ? ` (과목 리포트는 '${fam}' 계열 전체 기록으로 만들어요)` : "") : "";
   /* 리포트 요약이 '넣을 기록'을 바꾸기 전에 만든 것이면 알려 준다(서버 sel.at = 마지막으로 바꾼 때) */
   const sel = (detail && detail.sel) || {};
   const stale = !!(sel.at && detail && detail.report && detail.report.updatedAt && sel.at > detail.report.updatedAt);
@@ -6636,7 +6635,7 @@ function ExamMaker() {
     window.scrollTo(0, 0);
   };
   const remakeSave = (ex) => { openEditor(ex, true, true);   // 오답 변형은 복제처럼 자동 공유 안 함(남의 시험지 문항을 옮긴 것)
-    flash("편집 화면에서 저장하면 내 시험지에 들어갑니다. 공유·배정도 여기서 할 수 있습니다."); };
+    flash("저장하면 내 시험지에 들어갑니다."); };
   const practiceExam = (scope, subject) => { setGenInit(scope); setGenWeak(true); openEditor(normalizeExam({ id: uid(), subject: subject || "", title: `약점 보완 · ${scope}`.slice(0, 80) }), true); };
   const isActiveJob = (j) => ["queued", "running", "uploading"].includes(j.status);
   const genDismissed = () => { try { return JSON.parse(localStorage.getItem("exam-maker:genDismiss") || "[]"); } catch (e) { return []; } };
@@ -6669,7 +6668,7 @@ function ExamMaker() {
     const e = examsRef.current.find((x) => x.id === id) || exams.find((x) => x.id === id);
     if (!e) return;
     const g = genOf(e, jobsRef.current);
-    if (g && g.st === "busy") return flash(e.code ? "만드는 중이라 편집만 잠시 막아 두었어요. 풀기·배정은 그대로 돼요. 끝나면 알려 드려요." : BUSY_MSG);
+    if (g && g.st === "busy") return flash(e.code ? "만드는 중이라 편집은 잠시 막혀 있어요. 끝나면 알려 드려요." : BUSY_MSG);
     const copy = JSON.parse(JSON.stringify(e));
     if (g && g.st === "new") {
       /* 열어 보면 '새로 만들어짐' 표시를 끈다(서버에도 저장) — 편집 화면에는 방금 들어간 문항 표시와 실행 취소 */
@@ -6830,7 +6829,7 @@ function ExamMaker() {
     setBusy(false);
     if (!r.ok) {
       if (r.error === "not_open") setCodeErr(`아직 응시 시작 전입니다. ${fmtDateTime(r.openAt)}부터 풀 수 있습니다.`);
-      else if (r.error === "closed") setCodeErr(`응시가 마감된 시험지입니다. (마감 ${fmtDateTime(r.closeAt)})`);
+      else if (r.error === "closed") setCodeErr(`${fmtDateTime(r.closeAt)}에 마감된 시험지입니다.`);
       else setCodeErr(errMsg(r));
       return;
     }
