@@ -3006,7 +3006,7 @@ function openHtmlWindow(html, flash, print) {
 }
 
 /* ── AI 문제 생성 모달 ───────────────────────── */
-function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject, onQueue, manual, initWeak, onPrepare }) {
+function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject, onQueue, manual, initWeak, onPrepare, level }) {
   const me = (authGet() || {}).user;
   const lim = genLimitsOf(me);   // 기본 사진 10장·문제 50개, 확장 생성 권한이면 30장·100개
   const server = remote().kind === "server";
@@ -3129,7 +3129,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
   const [count, setCount] = useState(10);
   const [countStr, setCountStr] = useState("10");   // 직접 입력 중 문자열(비워도 바로 1 로 바뀌지 않게)
   const [custom, setCustom] = useState(false);
-  const [difficulty, setDifficulty] = useState("기본");
+  const [difficulty, setDifficulty] = useState(() => (LEVELS.indexOf(level) >= 0 ? level : "기본"));   // 시험지 난이도로 시작
   const [kinds, setKinds] = useState(["single"]);   // 유형 복수 선택(최소 1개). 문제 수는 유형마다 고르게 나눈다
   const kind = kinds[0];
   const KIND_ORDER = ["single", "multi", "tf", "real", "short", "essay"];
@@ -3209,7 +3209,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
     /* 고르는 창 없이 전부 바로 넣는다(2026-12-05). 정답 검사에서 빠진 수 = 만든 유형에서 모자란 수(아예 못 만든 유형은 따로 알림) */
     const failedKinds = (r.failed || "").split(", ").filter(Boolean);
     const dropped = (r.plan || []).filter((p) => !failedKinds.includes(KIND_KO[p.kind] || p.kind)).reduce((n, p) => n + Math.max(0, p.count - p.got), 0);
-    onAdd(r.questions, r.title, { dropped, failed: r.failed || "", subject: tbSubj });
+    onAdd(r.questions, r.title, { dropped, failed: r.failed || "", subject: tbSubj, level: difficulty });
   };
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
@@ -3808,7 +3808,8 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
     const add = qs.map((q) => ({ id: uid(), text: q.text, explain: q.explain || "", options: q.type && q.type !== "mc" ? null : q.options, answers: q.answers, type: q.type || "mc", answerText: q.answerText || "", tags: q.tags || [], svg: q.svg || "", passage: q.passage || "", ...(q.weak ? { weak: String(q.weak).slice(0, 40) } : {}) }));   // 그림·지문도 함께(빠지면 도형 문항이 그림 없이 들어감)
     setDraft((d) => {   // 만드는 사이에 고친 내용 위에 넣는다(누른 때의 옛 draft 로 덮지 않게)
       const existing = d.questions.filter((q) => q.text.trim() || q.answers.length || (q.answerText || "").trim());
-      return { ...d, questions: [...existing, ...add], title: d.title.trim() ? d.title : title || "", subject: String(d.subject || "").trim() ? d.subject : (info && info.subject) || d.subject || "" };
+      const lv = info && LEVELS.indexOf(info.level) >= 0 && (!existing.length || !d.level || d.level === "기본") ? info.level : d.level;   // 고른 난이도를 시험지에(2026-12-12 신고: 발전으로 만들어도 기본)
+      return { ...d, questions: [...existing, ...add], title: d.title.trim() ? d.title : title || "", subject: String(d.subject || "").trim() ? d.subject : (info && info.subject) || d.subject || "", level: lv };
     });
     setGenOpen(false);
     setFresh({ ids: new Set(add.map((q) => q.id)), n: add.length, dropped: (info && info.dropped) || 0, failed: (info && info.failed) || "" });
@@ -4078,7 +4079,7 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
         <button className="em-btn" aria-label="맨 위로" title="맨 위로" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14.5 L12 9.5 L17 14.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
         <button className="em-btn" aria-label="맨 아래로" title="맨 아래로" onClick={() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" })}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9.5 L12 14.5 L17 9.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
       </div>
-      {genOpen && <GenerateModal onClose={() => setGenOpen(false)} onAdd={addGenerated} initScope={genInit || ""} initFiles={genFilesInit} genAvail={genAvail} subject={draft.subject} manual={manualMode} initWeak={weakInit} onPrepare={onGenPrepare} onQueue={(job) => { setGenOpen(false); if (onGenQueued) onGenQueued(job); else flash("Claude에게 요청했습니다. 완료되면 알림이 뜹니다."); }} />}
+      {genOpen && <GenerateModal level={draft.level} onClose={() => setGenOpen(false)} onAdd={addGenerated} initScope={genInit || ""} initFiles={genFilesInit} genAvail={genAvail} subject={draft.subject} manual={manualMode} initWeak={weakInit} onPrepare={onGenPrepare} onQueue={(job) => { setGenOpen(false); if (onGenQueued) onGenQueued(job); else flash("Claude에게 요청했습니다. 완료되면 알림이 뜹니다."); }} />}
     </Shell>
   );
 }
