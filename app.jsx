@@ -364,6 +364,10 @@ const serverRemote = {
   clearResults: (code, key) => apiPost({ action: "clearResults", code, key }),
   generate: (params) => apiPost({ action: "generate", ...params }),
   aiEdit: (params) => apiPost({ action: "aiEdit", ...params }),
+  matGet: (shas, ver) => apiPost({ action: "matGet", shas, ver }),   // 자료 분석 저장: 내용 해시로 계정에 저장된 분석 꺼내기
+  matPut: (b) => apiPost({ action: "matPut", ...b }),
+  matDel: (sha) => apiPost({ action: "matDel", sha }),
+  matOcr: (data) => apiPost({ action: "matOcr", data }),   // 사진·스캔 쪽 한 장 → 글자(하루 몫 'mat')
   genAvailable: async () => { const r = await apiGet({ action: "ping" }); return !!(r && r.ok && r.gen); },
   shList: () => apiGet({ action: "sh_list" }),
   shDetail: (ws) => apiGet({ action: "sh_detail", ws }),
@@ -459,6 +463,10 @@ const localBase = {
   async clearResults(code) { await store.del(`results:${code}`, true); return { ok: true }; },
   async generate() { return { ok: false, error: "gen_local" }; },
   async aiEdit() { return { ok: false, error: "gen_local" }; },
+  async matGet() { return { ok: true, items: [] }; },
+  async matPut() { return { ok: false, error: "gen_local" }; },
+  async matDel() { return { ok: true }; },
+  async matOcr() { return { ok: false, error: "gen_local" }; },
   async genAvailable() { return false; },
   async shList() { return { ok: false, error: "sh_local" }; },
   async shDetail() { return { ok: false, error: "sh_local" }; },
@@ -2826,7 +2834,13 @@ function loadLib(src, globalName, module) {
 }
 const fileExt = (f) => (/\.([a-z0-9]+)$/i.exec(f.name || "") || [, ""])[1].toLowerCase();
 const MAT_ACCEPT = "image/*,.pdf,.docx,.pptx,.hwpx,.txt,.md,.csv,.hwp,.doc,.ppt";
-const PDF_MAX_PAGES = 80, MAT_FILE_MAX = 40 * 1024 * 1024;   // 휴대폰에서 탭이 죽지 않게 파일 크기·쪽 수 상한
+const PDF_MAX_PAGES = 80, MAT_FILE_MAX = 40 * 1024 * 1024;
+/* 사진·스캔 PDF 글자 저장(2026-12-12): 서버 AI 가 한 번 글자로 옮기면 계정에 내용 해시로 저장 → 같은 파일은 바로 꺼내 씀. 방식을 바꾸면 MAT_VER 를 올림 */
+const MAT_VER = "ai1", OCR_PAGES = 10;
+async function fileSha(file) {
+  const b = new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+  return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+}   // 휴대폰에서 탭이 죽지 않게 파일 크기·쪽 수 상한
 /* XML 문서에서 단락(pTag)마다 글자(tTag)를 이어 붙인다 — 네임스페이스 접두사가 붙은 이름 그대로 찾는다 */
 function xmlParagraphs(xml, pTag, tTag) {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
@@ -2840,7 +2854,7 @@ async function zipTexts(file, re, pTag, tTag) {
   for (const n of names) parts.push(xmlParagraphs(await zip.file(n).async("string"), pTag, tTag));
   return parts.filter(Boolean).join("\n\n");
 }
-/* PDF: 글자는 전체 쪽(최대 80쪽), 쪽 사진은 maxImages 장까지(긴 변 1600px) */
+/* PDF: 글자는 전체 쪽(최대 80쪽), 쪽 사진은 maxImages 장까지(긴 변 1600px). 글자가 없는 스캔 PDF 는 글자 읽기용으로 OCR_PAGES 쪽까지 그림 */
 async function readPdf(file, maxImages) {
   const lib = await loadLib(LIB_PDF, "pdfjsLib", true);
   lib.GlobalWorkerOptions.workerSrc = LIB_PDF_WORKER;
@@ -2851,7 +2865,13 @@ async function readPdf(file, maxImages) {
       const page = await doc.getPage(i);
       const tc = await page.getTextContent();
       texts.push(tc.items.map((it) => it.str + (it.hasEOL ? "\n" : "")).join(""));
-      if (images.length < maxImages) {
+      page.cleanup();
+    }
+    const text = texts.join("\n").replace(/[ \t]+\n/g, "\n").trim();
+    const want = Math.min(n, Math.max(maxImages, text.length < 20 ? OCR_PAGES : 0));
+    for (let i = 1; i <= want; i++) {
+      const page = await doc.getPage(i);
+      {
         const v1 = page.getViewport({ scale: 1 });
         const vp = page.getViewport({ scale: Math.min(3, 1600 / Math.max(v1.width, v1.height)) });
         const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
@@ -2863,7 +2883,7 @@ async function readPdf(file, maxImages) {
       }
       page.cleanup();
     }
-    return { text: texts.join("\n").replace(/[ \t]+\n/g, "\n").trim(), images, pages: doc.numPages };
+    return { text, images, pages: doc.numPages };
   } finally {
     doc.destroy();
   }
@@ -2871,14 +2891,14 @@ async function readPdf(file, maxImages) {
 /* 파일 하나 → { text, images, info, warn } */
 async function readMaterialFile(file, maxImages) {
   const ext = fileExt(file), type = file.type || "";
-  if (type.startsWith("image/")) return { text: "", images: [file], info: "사진" };
+  if (type.startsWith("image/")) return { text: "", images: [file], info: "사진", ocr: true };
   if (file.size > MAT_FILE_MAX) return { text: "", images: [], info: "너무 큼", warn: `파일이 40MB를 넘어요. 필요한 쪽만 나눠서 올려 주세요.` };
   const empty = "읽을 글자가 없어요(그림만 있거나 암호가 걸린 파일일 수 있어요).";
   if (ext === "pdf" || type === "application/pdf") {
     const r = await readPdf(file, maxImages);
     const info = `${r.pages}쪽 · 글자 ${r.text.length.toLocaleString()}자${r.images.length ? ` · 쪽 사진 ${r.images.length}장` : ""}`;
     const warn = [r.text.length < 20 ? "글자가 없는 스캔 PDF예요. 기본 방식은 글자만 읽으니 고급 방식(쪽 사진)을 쓰세요." : "", r.pages > PDF_MAX_PAGES ? `앞 ${PDF_MAX_PAGES}쪽까지만 읽었어요.` : ""].filter(Boolean).join(" ");
-    return { text: r.text, images: r.images, info, warn };
+    return { text: r.text, images: r.images, info, warn, pages: r.pages, ocr: r.text.length < 20 && r.images.length > 0 };
   }
   const zipped = { docx: [/^word\/document\.xml$/, "w:p", "w:t", "워드"], pptx: [/^ppt\/slides\/slide\d+\.xml$/, "a:p", "a:t", "파워포인트"], hwpx: [/^Contents\/section\d+\.xml$/, "hp:p", "hp:t", "한글(hwpx)"] }[ext];
   if (zipped) {
@@ -2932,9 +2952,22 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
         r = { text: "", images: [], info: "읽기 실패", warn: pw ? "암호가 걸린 PDF예요. 암호를 푼 뒤 올려 주세요." : "파일을 읽지 못했어요. 깨진 파일이거나 인터넷 연결 문제일 수 있어요. PDF로 바꿔 다시 올려 보세요." };
       }
       const imgs = r.images.slice(0, Math.max(0, room));
-      if (r.images.length > imgs.length) cut = true;
+      if (r.images.length > imgs.length && !(r.ocr && !(f.type || "").startsWith("image/"))) cut = true;   // 스캔 PDF 의 글자 읽기용 쪽은 사진 한도와 따로
       room -= imgs.length;
-      let block = r.text ? `【${f.name}】\n${r.text}` : "";
+      // 사진·스캔 PDF: 계정에 저장된 글자가 있으면 꺼내고, 없으면 서버 AI 로 읽어 저장(서버 방식에서만)
+      let ocr = null;
+      if (r.ocr && server && estLen < MAT_MAX - 50) {   // 자료 칸이 이미 차 있으면 읽어도 못 넣으니 몫을 안 씀(교차 검토)
+        ocr = { sha: "", from: "", pages: r.images.slice(0, OCR_PAGES) };
+        try { ocr.sha = await fileSha(f); } catch (e) { ocr.sha = ""; }
+        const got = ocr.sha ? await remote().matGet([ocr.sha], MAT_VER).catch(() => null) : null;
+        const hit = got && got.ok && Array.isArray(got.items) ? got.items.find((x) => x.sha === ocr.sha) : null;
+        if (hit && hit.text) { ocr.text = hit.text; ocr.from = "saved"; }
+        else Object.assign(ocr, await ocrRead(f.name, ocr.pages, ocr.sha, r.info, (r.pages || 0) > OCR_PAGES));
+        if (ocr.text) { r.info += ocr.from === "saved" ? " · 저장해 둔 글자" : " · AI 가 읽은 글자"; r.warn = ""; }   // 읽었으면 '글자가 없는 스캔 PDF' 안내는 지움
+        if (ocr.warn) r.warn = ocr.warn;
+      }
+      const text = r.text || (ocr && ocr.text) || "";
+      let block = text ? `【${f.name}】\n${text}` : "";
       if (block) {
         const sep = estLen ? 2 : 0, avail = MAT_MAX - estLen - sep;   // 한도를 넘는 부분은 미리 잘라, 넣은 글자 = 기억하는 글자
         if (block.length > avail) { cut = true; block = avail > 0 ? block.slice(0, avail) : ""; }
@@ -2942,10 +2975,46 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
       }
       if (imgs.length) setPhotos((p) => [...p, ...imgs]);
       const id = uid();
-      setFiles((x) => [...x, { id, name: f.name, info: r.info, warn: r.warn || "", block, imgs, bad: !block && !imgs.length }]);
+      setFiles((x) => [...x, { id, name: f.name, info: r.info, warn: r.warn || "", block, imgs, bad: !block && !imgs.length, ocr: ocr && ocr.sha && ocr.text ? { sha: ocr.sha, pages: ocr.pages, more: (r.pages || 0) > OCR_PAGES, info0: r.info.replace(/ · (저장해 둔|AI 가 읽은) 글자$/, "") } : null }]);
     }
     setReading("");
     setErr(cut ? `한도를 넘는 부분은 뺐어요(사진·쪽 ${lim.photos}장, 자료 글자 ${MAT_MAX.toLocaleString()}자까지).` : "");
+  };
+  /* 사진·쪽 → 서버 AI 글자 읽기(쪽마다 하루 몫 1). 모든 쪽을 읽었을 때만 계정에 저장(일부만 읽은 글자가 굳지 않게) */
+  const ocrRead = async (name, pages, sha, info, more) => {   // more = 파일에 OCR_PAGES 보다 쪽이 더 있음(일부만 읽음 → 저장 안 함)
+    const out = [];
+    let warn = "";
+    for (let k = 0; k < pages.length; k++) {
+      setReading(`글자 읽는 중 ${k + 1}/${pages.length} · ${name}`);
+      let b64 = "";
+      try { b64 = await shrinkImage(pages[k]); if (b64.length > 880000) b64 = await shrinkImage(pages[k], 1200); } catch (e) { b64 = ""; }   // 서버 상한 90만 자
+      const r = b64 ? await remote().matOcr(b64).catch(() => null) : null;
+      if (r && r.ok) { if (r.text.trim()) out.push(pages.length > 1 ? `[${k + 1}쪽]\n${r.text.trim()}` : r.text.trim()); continue; }
+      warn = r && r.error === "ai_user_limit" ? "오늘 사진 글자 읽기 횟수를 다 써서 일부만 읽었어요." : r && (r.error === "ai_off" || r.error === "ai_limit") ? "지금은 사진 글자 읽기를 쓸 수 없어 일부만 읽었어요." : "글자를 못 읽은 쪽이 있어요.";
+      if (!out.length) warn = warn.replace(" 일부만 읽었어요.", " 사진은 고급 방식에서 그대로 읽어요.").replace("글자를 못 읽은 쪽이 있어요.", "글자를 읽지 못했어요. 사진은 고급 방식에서 그대로 읽어요.");
+      break;
+    }
+    const all = out.join("\n\n"), text = all.slice(0, MAT_MAX);
+    if (!warn && text && more) warn = `앞 ${OCR_PAGES}쪽만 글자를 읽었어요.`;
+    if (!warn && text && all.length > MAT_MAX) warn = `글자가 많아 앞 ${MAT_MAX.toLocaleString()}자만 넣었어요.`;
+    if (text && !warn && sha) remote().matPut({ sha, ver: MAT_VER, name, info, text }).catch(() => {});
+    return { text, from: text ? "ai" : "", warn };
+  };
+  /* 저장해 둔 글자가 틀렸을 때: 다시 읽어 '자료'의 그 부분을 바꾼다(다 읽으면 matPut 이 저장본을 덮어씀, 실패하면 옛 저장본 그대로) */
+  const reread = async (f) => {
+    if (!f.ocr || reading) return;
+    const o = await ocrRead(f.name, f.ocr.pages, f.ocr.sha, f.ocr.info0, f.ocr.more);
+    setReading("");
+    if (!o.text) { setFiles((x) => x.map((y) => (y.id === f.id ? { ...y, warn: o.warn || "글자를 읽지 못했어요." } : y))); return; }
+    let block = `【${f.name}】\n${o.text}`;
+    // 그 파일 블록 자리(뒤에서부터 찾음: 사용자가 앞에 붙인 사본보다 파일이 넣은 블록이 뒤)에 넣고, 넘치면 새 블록 쪽을 잘라 다른 글은 안 건드림(기억 없는 Opus)
+    setMaterial((m) => {
+      const at = f.block ? m.lastIndexOf(f.block) : -1, rest = at >= 0 ? m.length - f.block.length : m.length + (m ? 2 : 0);
+      const b = block.slice(0, Math.max(0, MAT_MAX - rest));
+      if (!b) return m;
+      return at >= 0 ? m.slice(0, at) + b + m.slice(at + f.block.length) : m + (m ? "\n\n" : "") + b;
+    });
+    setFiles((x) => x.map((y) => (y.id === f.id ? { ...y, block, info: f.ocr.info0 + " · AI 가 읽은 글자", warn: o.warn || "" } : y)));
   };
   /* 스캐너에서 보낸 사진·글자: 처음 열 때 한 번 파일 칸에 넣는다. 글자 없이 사진만이면 사진을 읽는 고급 방식으로 */
   useEffect(() => {
@@ -3110,6 +3179,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
               {files.map((f) => (
                 <li key={f.id} style={{ display: "flex", alignItems: "flex-start", gap: 6, fontSize: 13, lineHeight: 1.5, color: f.warn ? C.bad : C.inkMid }}>
                   <span style={{ flex: 1, minWidth: 0 }}><b style={{ color: C.ink }}>{f.name}</b> · {f.info}{f.warn ? ` — ${f.warn}` : ""}</span>
+                  {f.ocr && <TextBtn tone="sub" onClick={() => reread(f)} disabled={!!reading} ariaLabel={`${f.name} 글자 다시 읽기`} style={{ fontSize: 12.5, padding: "0 4px", minHeight: 0 }}>다시 읽기</TextBtn>}
                   <TextBtn tone="sub" onClick={() => removeFile(f)} disabled={!!reading} ariaLabel={`${f.name} 빼기`} style={{ fontSize: 12.5, padding: "0 4px", minHeight: 0 }}>빼기</TextBtn>
                 </li>
               ))}
