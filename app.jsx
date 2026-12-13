@@ -2720,7 +2720,9 @@ function SettingsModal({ onClose, flash }) {
 }
 
 
-/* ── 인쇄·PDF: A4 한 장에 3~4문항, 마지막에 해설지. 브라우저 인쇄 창에서 "PDF로 저장" ── */
+/* ── 인쇄·PDF: A4 2단 문제지 + 해설지. 브라우저 인쇄 창에서 "PDF로 저장" ── */
+/* 풀이 칸: 수학은 문제마다 같은 크기의 풀이 자리(고정 fix), 그 밖의 과목은 내용만큼(가변 flex). 인쇄 창에서 시험지마다 바꿀 수 있음(2026-12-13) */
+const printSlotDefault = (subject) => /수학|미적분|확률과 ?통계|기하|대수/.test(String(subject || "")) ? "fix" : "flex";
 function printableItems(src) {
   const shared = src.options || [];
   const strip = (t) => String(t || "").replace(/\s*[\(（]\s*정답\s*\d+\s*개\s*[\)）]\s*$/, "");   // 본문 끝의 "(정답 N개)"는 지우고 양식이 한 번만 붙인다
@@ -2745,17 +2747,20 @@ function buildPrintHtml(src, opts) {
   const items = printableItems(src);
   const level = LEVELS.indexOf(src.level) >= 0 ? src.level : "기본";
   const ac = LEVEL_COLOR[level], acSoft = LEVEL_SOFT[level];
+  const fixedSlot = (opts.slot === "fix" || opts.slot === "flex" ? opts.slot : printSlotDefault(src.subject)) === "fix";   // 고정 칸이면 문제마다 최소 높이를 같게
   const title = src.title || "시험지", subject = src.subject || "", desc = src.desc || "", code = cleanCode(String(src.code || "")); /* 인쇄 창 스크립트·innerHTML 에 들어가므로 코드 글자만 */
   const head = `<header class="hd"><div class="tag"><span class="tag1">${esc(subject || "시험지")}</span><span class="tag2">${level}</span></div><div class="ttl">${esc(title)}</div><div class="logo">${quizKindLabel(items)}</div></header>`;
   let first = "";
   if (opts.nameLine) first += `<div class="name">이름 <span class="blank"></span> 날짜 <span class="blank"></span> 점수 <span class="blank sm"></span> / ${items.length}</div>`;
   if (desc) first += `<div class="sec">안내 · 개념 정리</div><div class="box"><div class="boxh">읽고 시작하기</div><p>${esc(desc)}</p></div>`;
   first += `<div class="pill">확인 문제</div>`;
-  const optHtml = (o) => `<div class="opts ${o.every((x) => String(x).length <= 14) ? "two" : "one"}">${o.map((x, i) => `<div class="o"><span class="m">${mark(i)}</span><span>${mathHtml(x)}</span></div>`).join("")}</div>`;
+  /* 선지 길이: 한글·기호는 1.6, 영문·숫자 1, 띄어쓰기 .5 로 센다. 가장 긴 선지가 16 이하면 2열(족보닷컴 문제지처럼), 넘으면 세로 1열 */
+  const wlen = (h) => { let u = 0; for (const ch of String(h).replace(/<[^>]*>/g, "").replace(/\u200b/g, "").replace(/&(amp|lt|gt|quot);/g, "&")) u += ch === " " ? 0.5 : ch.charCodeAt(0) > 0x2000 ? 1.6 : 1; return u; };
+  const optHtml = (o) => { const hs = o.map((x) => mathHtml(x)); return `<div class="opts ${Math.max(0, ...hs.map(wlen)) <= 16 ? "g2" : "g1"}">${hs.map((h, i) => `<div class="o"><span class="m">${mark(i)}</span><span>${h}</span></div>`).join("")}</div>`; };
   const bodyHtml = (q) => q.type === "short" ? `<div class="short">답: <span class="line"></span></div>` : q.type === "essay" ? `<div class="essay"><i></i><i></i><i></i><i></i><i></i></div>` : optHtml(q.options) + `<div class="space"></div>`;
   /* 발문(굵게) → 그림 → [자료]·<보기> 상자(보통 굵기) → 보기. 화면의 splitQ 와 같은 규칙 */
-  const restHtml = (rest) => rest.map((g) => g.box ? `<div class="qbox${qboxBogi(g.box) ? " bogi" : ""}"><span class="qbl">${esc(qboxLabel(g.box))}</span>${mathHtml(g.t)}</div>` : `<div class="qt qt2">${mathHtml(g.t)}</div>`).join("");
-  const qHtml = (q) => { const sp = splitQ(q.text); return `<div class="q">${q.passage ? `<div class="pas">${mathHtml(q.passage)}</div>` : ""}<div class="qh"><span class="qn">${q.no}.</span><span class="qt">${mathHtml(sp.lead)}${q.type === "short" ? ` <span class="sub">(주관식)</span>` : q.type === "essay" ? ` <span class="sub">(서술형)</span>` : q.answers.length > 1 ? ` <span class="sub">(정답 ${q.answers.length}개)</span>` : ""}</span>${q.src ? `<span class="srcp">원본 ${esc(q.src)}</span>` : ""}</div>${q.svg ? `<div class="fig">${q.svg}</div>` : ""}${restHtml(sp.rest)}${bodyHtml(q)}</div>`; };
+  const restHtml = (rest) => rest.map((g) => g.box ? `<div class="qbox${qboxBogi(g.box) ? " bogi" : ""}"><span class="qbl">${esc(qboxLabel(g.box))}</span>${String(g.t).split("\n").filter((l) => l.trim()).map((l) => `<div class="bl">${mathHtml(l)}</div>`).join("")}</div>` : `<div class="qt qt2">${mathHtml(g.t)}</div>`).join("");
+  const qHtml = (q) => { const sp = splitQ(q.text); return `<div class="q">${q.passage ? `<div class="pas">${mathHtml(q.passage)}</div>` : ""}<div class="qh"><span class="qn">${q.no}.</span><span class="qt">${mathHtml(sp.lead)}${q.type === "short" ? ` <span class="sub">(주관식)</span>` : q.type === "essay" ? ` <span class="sub">(서술형)</span>` : q.answers.length > 1 ? ` <span class="sub">(정답 ${q.answers.length}개)</span>` : ""}</span></div>${q.svg ? `<div class="fig">${q.svg}</div>` : ""}${restHtml(sp.rest)}${bodyHtml(q)}${q.src ? `<span class="srcp">원본 ${esc(q.src)}</span>` : ""}</div>`; };
   let tbl = "";
   for (let i = 0; i < items.length; i += 10) {
     const ch = items.slice(i, i + 10);
@@ -2770,37 +2775,60 @@ function buildPrintHtml(src, opts) {
   const css = `
 @page{size:A4;margin:0}
 /* 한 장 높이는 A4(297mm)보다 조금 작게: 아이폰 사파리는 margin:0 을 무시하고 여백·주소 줄을 넣어 297mm 면 매 장 바닥글이 다음 장으로 넘어가 빈 장이 생김 */
-:root{--ac:${ac};--acSoft:${acSoft};--ink:#1D1D1F;--sub:#6E6E73;--line:#D5D5DA}
+:root{--ac:${ac};--acSoft:${acSoft};--ink:#111;--sub:#6E6E73;--line:#D5D5DA}
 html,body{margin:0;background:#fff;color:var(--ink);font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:11pt;line-height:1.55}
-.page{position:relative;width:210mm;height:284mm;box-sizing:border-box;padding:12mm 13mm 16mm;page-break-after:always;break-after:page;overflow:hidden}
+/* 양식은 족보닷컴 수능 대비 문제지 실측(좌우 여백 20mm, 단 폭 80mm, 번호 13.7pt, 발문 9.1~9.3pt, 선지 2열)에 맞춤(2026-12-13) */
+.page{position:relative;width:210mm;height:294mm;box-sizing:border-box;padding:15mm 20mm 18mm;page-break-after:always;break-after:page;overflow:hidden}
 .page:last-child{page-break-after:auto;break-after:auto}
 .wk .page{height:262mm}
 .page.tall{height:auto;min-height:262mm;overflow:visible}
 .hd{display:grid;grid-template-columns:auto 1fr auto;align-items:center;border:2px solid var(--ac);border-radius:14px;padding:5mm 6mm;margin:0 0 6mm}
 .tag{display:flex;flex-direction:column;gap:1mm;font-size:8.5pt;font-weight:800} .tag1{background:var(--acSoft);color:var(--ac);border-radius:6px;padding:1mm 3mm} .tag2{background:var(--ac);color:#fff;border-radius:6px;padding:1mm 3mm}
 .ttl{text-align:center;font-size:15pt;font-weight:800;letter-spacing:-.01em} .logo{font-size:9pt;font-weight:800;color:var(--ac);border:1.5px solid var(--ac);border-radius:999px;padding:1mm 3mm;white-space:nowrap}
-.name{font-size:10.5pt;margin:0 0 5mm} .blank{display:inline-block;width:32mm;height:1.1em;border-bottom:1px solid var(--ink);margin:0 4mm 0 2mm;vertical-align:-0.25em} .blank.sm{width:14mm}
+/* 둘째 장부터는 머리 띠를 낮게(배경 그래픽을 끄고 인쇄해도 보이게 색 칸 대신 테두리) */
+.page:not(.p1) .hd{padding:0 5mm;min-height:17mm;margin:0 0 6mm;border-width:1.5px;border-radius:12px}
+.page:not(.p1) .tag{flex-direction:row;gap:1.4mm} .page:not(.p1) .tag1,.page:not(.p1) .tag2{padding:.7mm 2.6mm;background:#fff;color:var(--ac);border:.3mm solid var(--ac)}
+.page:not(.p1) .ttl{font-size:14.5pt;text-align:left;padding-left:4mm} .page:not(.p1) .logo{font-size:8.6pt;padding:.7mm 3mm}
+.name{font-size:10pt;margin:0 0 3.2mm} .blank{display:inline-block;width:30mm;height:1.1em;border-bottom:1px solid var(--ink);margin:0 4mm 0 2mm;vertical-align:-0.25em} .blank.sm{width:14mm}
 .sec{display:inline-block;background:var(--ac);color:#fff;font-weight:800;font-size:10.5pt;border-radius:999px 999px 999px 0;padding:1.5mm 6mm;margin:0 0 2mm}
 .box{border:1.5px solid var(--ac);border-radius:0 10px 10px 10px;padding:3mm 5mm;margin:0 0 5mm;font-size:10pt} .boxh{font-weight:800;border-left:3px solid var(--ac);padding-left:2mm;margin-bottom:1.5mm} .box p{margin:0;white-space:pre-wrap}
-.pill{display:inline-block;border:1.5px solid var(--ac);color:var(--ac);font-weight:800;font-size:10.5pt;border-radius:999px;padding:1.2mm 6mm;margin:0 0 4mm}
-.cols{display:flex;gap:7mm;align-items:flex-start} .col{flex:1 1 0;min-width:0}
-.q{border-top:1px dashed var(--line);padding-top:3mm;margin-top:4mm} .col .q:first-child{border-top:none;padding-top:0;margin-top:0}
-.qh{display:flex;gap:2.5mm;margin:0 0 2.5mm;align-items:flex-start} .srcp{margin-left:auto;flex:0 0 auto;font-size:8.5pt;font-weight:700;color:var(--sub);border:0.3mm solid var(--line);border-radius:99px;padding:0.4mm 2.4mm;white-space:nowrap}
-.m-tex .katex{font-size:1.04em;white-space:nowrap} .m-tex-raw{font-family:Consolas,monospace} .m-rt{white-space:nowrap} .m-rad{border-top:0.3mm solid currentColor;padding:0 0.4mm} .m-frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.88em;line-height:1.1;margin:0 0.5mm} .m-frac>span:first-child{border-bottom:0.3mm solid currentColor;padding:0 0.8mm} sup,sub{font-size:.72em;line-height:0} .qn{font-weight:800;font-size:12pt;white-space:nowrap} .qt{font-weight:500;white-space:pre-wrap} .sub{color:var(--sub);font-weight:400;font-size:9.5pt}
-.opts{display:grid;gap:1.2mm 4mm;margin:0 0 3mm 1mm} .opts.two{grid-template-columns:1fr 1fr} .opts.one{grid-template-columns:1fr} .o{display:flex;gap:1.5mm} .m{color:var(--ac);font-weight:700}
-.space{height:14mm}
-.pas{border:1px solid var(--line);border-radius:6px;padding:2.5mm 3mm;margin:0 0 3mm;font-size:10pt;line-height:1.5;white-space:pre-wrap;background:#FAFAFA}
-.qbox{border:1px solid var(--line);border-radius:6px;padding:1.6mm 3mm 2.2mm;margin:0 0 3mm;font-size:10pt;line-height:1.55;white-space:pre-wrap;background:#FAFAFA;font-weight:400;break-inside:avoid} .qbl{display:block;font-size:8.5pt;font-weight:800;color:var(--sub);letter-spacing:.04em;margin:0 0 .6mm;white-space:nowrap} .qbox.bogi .qbl{text-align:center}
-.qt2{display:block;margin:0 0 2.5mm}
-.fig{margin:1mm 0 3mm} .fig svg{max-width:100%;max-height:60mm;height:auto;display:block}
+.pill{display:inline-block;border:1.5px solid var(--ac);color:var(--ac);font-weight:800;font-size:10pt;border-radius:999px;padding:.8mm 5mm;margin:0 0 4mm}
+.cols{display:flex;gap:0;align-items:stretch} .col{flex:1 1 0;min-width:0} .col:first-child{padding-right:6mm} .col:last-child{padding-left:6mm}
+/* 문제: 번호 13.7pt 굵게(칸 왼쪽 끝), 발문 9.3pt 굵게(첫 줄 +9mm, 다음 줄 +5.8mm, 줄 5.3mm, 양쪽 맞춤) */
+.q{position:relative;display:flex;flex-direction:column;padding:0 0 1.2mm;margin:0} .col .q+.q{margin-top:7mm}
+.qh{display:block;position:relative;margin:0 0 .8mm}
+.qn{position:absolute;left:0;top:-1.2mm;font-weight:800;font-size:13.7pt;line-height:5.3mm;white-space:nowrap}
+.qt{font-weight:500;white-space:pre-wrap}
+.qh .qt{display:block;padding-left:5.8mm;text-indent:3.2mm;font-weight:700;font-size:9.3pt;line-height:5.3mm;text-align:justify;color:#000}
+.qt2{display:block;padding-left:5.8mm;font-weight:700;font-size:9.3pt;line-height:5.3mm;text-align:justify;margin:0 0 1.2mm}
+.sub{color:var(--sub);font-weight:500;font-size:8.4pt}
+/* 원본 표시: 문제 맨 아래 오른쪽에 작은 연회색 글씨 */
+.q>.srcp{order:99;align-self:flex-end;margin:auto 0 0;border:none;padding:0;font-size:7.2pt;font-weight:500;color:#9a9a9a;white-space:nowrap}
+.m-tex .katex{font-size:1.04em;white-space:nowrap} .m-tex-raw{font-family:Consolas,monospace} .m-rt{white-space:nowrap;position:relative}
+/* 루트 윗줄: √ 글자와 붙게(윗줄을 √ 위쪽 높이에 그림). 분수: 분자·분모가 줄과 닿지 않게, 발문 들여쓰기·양쪽 맞춤이 분수 안으로 번지지 않게 */
+.m-rad{border-top:none;position:relative;padding:0 .12em 0 .04em} .m-rad::before{content:"";position:absolute;left:-.16em;right:0;top:.2em;border-top:.35mm solid currentColor}
+.m-frac{display:inline-flex;flex-direction:column;vertical-align:middle;font-size:.88em;line-height:1.35;margin:0 1mm} .m-frac,.m-frac *{text-indent:0;text-align:center;white-space:nowrap}
+.m-frac>span:first-child{border-bottom:0.3mm solid currentColor;padding:0 0.8mm .9mm} .m-frac>span:last-child{padding:1.3mm 0 0}
+sup,sub{font-size:.72em;line-height:0}
+/* 선지: 명조 9.6pt, 2열 반반(길면 1열), 번호와 글자 사이 간격, 줄 6.8mm */
+.opts{display:grid;gap:0;margin:0 0 3mm 3.5mm;font-family:'Noto Serif KR','Batang','Nanum Myeongjo',serif;font-size:9.6pt;line-height:6.8mm} .opts.g2{grid-template-columns:1fr 1fr} .opts.g1{grid-template-columns:1fr}
+.o{display:flex;gap:1.6mm;white-space:nowrap} .opts.g1 .o{white-space:normal} .m{color:var(--ink);font-weight:400;font-family:inherit}
+.space{height:5mm}
+.pas{border:.17mm solid #000;padding:1.2mm 2.4mm;margin:1.2mm 0 3.4mm;font-family:'Noto Serif KR','Batang','Nanum Myeongjo',serif;font-size:9.1pt;line-height:5.8mm;white-space:pre-wrap;background:#fff}
+/* [자료]·<보기> 상자: 칸 전체 너비, 가는 검은 선, 직각, 명조 9.1pt, 줄 5.8mm, <보기> 는 상자 안 맨 위 가운데, 줄바꿈 걸이 5.3mm */
+.qbox{border:.17mm solid #000;border-radius:0;padding:1.2mm 2.4mm;margin:1.2mm 0 1.8mm;font-family:'Noto Serif KR','Batang','Nanum Myeongjo',serif;font-size:9.1pt;line-height:5.8mm;white-space:pre-wrap;background:#fff;font-weight:400;break-inside:avoid} .qbox+.qbox{margin-top:0}
+.qbl{display:none;white-space:nowrap} .qbox.bogi .qbl{display:block;text-align:center;font-weight:400;color:#111}
+.bl{padding-left:5.3mm;text-indent:-5.3mm}
+.fig{margin:1mm 0 2mm;text-align:center} .fig svg{max-width:62mm;max-height:50mm;height:auto;display:block;margin:0 auto}
 .short{margin:2mm 0 4mm 1mm;font-size:10.5pt} .short .line{display:inline-block;width:70mm;border-bottom:1px solid var(--ink);vertical-align:-1mm}
 .essay{margin:2mm 0 4mm;border:1px solid var(--line);border-radius:6px;padding:2mm 3mm} .essay i{display:block;height:7mm;border-bottom:1px dashed var(--line)} .essay i:last-child{border-bottom:none}
 .badge{flex:0 0 auto;background:var(--ac);color:#fff;font-size:8pt;font-weight:800;border-radius:999px;padding:.6mm 2.5mm;margin-top:.6mm} .av{font-weight:800;flex:0 0 auto} .ex{white-space:pre-wrap;color:#3A3A3C}
 .tbls{margin:0 0 4mm} .anst{border-collapse:collapse;margin:0 0 3mm;font-size:10.5pt} .anst th,.anst td{border:1px solid var(--line);padding:1.2mm 2.6mm;text-align:center;min-width:6mm} .anst th{background:#F5F5F7}
 .kx{display:flex;gap:2mm;align-items:flex-start;margin:0 0 2.5mm;font-size:10pt}
 .kx-txt{flex-direction:column;gap:1mm} .kx-txt .kh{display:flex;gap:2mm;align-items:center} .kx-txt .ex{padding-left:1mm} .exl{display:inline-block;color:var(--sub);font-size:8.5pt;font-weight:800;margin-right:1.5mm}
-.ft{position:absolute;left:13mm;right:13mm;bottom:8mm;display:flex;justify-content:space-between;font-size:8.5pt;color:var(--sub);border-top:1px solid var(--line);padding-top:2mm} .mono{font-family:ui-monospace,Consolas,monospace;letter-spacing:.06em}
-@media screen{body{background:#EEE;padding:14mm 0 10mm} .page{background:#fff;margin:0 auto 10mm;box-shadow:0 2px 12px rgba(0,0,0,.12)} .bar{position:fixed;top:0;left:0;right:0;background:#1D1D1F;color:#fff;font-size:13px;padding:8px 14px;text-align:center;z-index:9} .bar button{margin-left:10px;font:inherit;padding:4px 12px;border-radius:999px;border:none;background:${ac};color:#fff;cursor:pointer}}
+.ft{position:absolute;left:20mm;right:20mm;bottom:11.5mm;display:flex;justify-content:space-between;font-size:8.5pt;color:var(--sub)} .mono{font-family:ui-monospace,Consolas,monospace;letter-spacing:.06em}
+.ft .pn{position:absolute;left:0;right:0;text-align:center;font-weight:700;font-size:9.1pt;color:#000}
+${fixedSlot ? "/* 풀이 칸 고정: 문제마다 같은 높이의 풀이 자리(족보닷컴 문제지 식). 칸보다 큰 문제만 칸이 늘어남 */\n.col .q{min-height:73mm} .col .q+.q{margin-top:6mm}\n" : ""}@media screen{body{background:#EEE;padding:14mm 0 10mm} .page{background:#fff;margin:0 auto 10mm;box-shadow:0 2px 12px rgba(0,0,0,.12)} .bar{position:fixed;top:0;left:0;right:0;background:#1D1D1F;color:#fff;font-size:13px;padding:8px 14px;text-align:center;z-index:9} .bar button{margin-left:10px;font:inherit;padding:4px 12px;border-radius:999px;border:none;background:${ac};color:#fff;cursor:pointer}}
 @media print{.bar{display:none}}`;
   const script = `
 /* 사파리(아이폰·아이패드·맥)는 자기 여백·주소 줄을 넣고 종이가 Letter 일 때도 있어 쓸 수 있는 높이가 270mm 까지 줄어든다 → 한 장을 더 낮게 */
@@ -2808,7 +2836,7 @@ if(/AppleWebKit/.test(navigator.userAgent)&&!/Chrome|Chromium|Edg\\/|OPR|Android
 function paginate(){
   var hd=document.getElementById('hd').innerHTML, first=document.getElementById('first').innerHTML, keyFirst=document.getElementById('keyfirst').innerHTML, code=${JSON.stringify(code)}, noKey=${noKey ? "true" : "false"};
   var pagesEl=document.getElementById('pages');
-  function newPage(n, cls, top){ var s=document.createElement('section'); s.className='page'+(cls?' '+cls:''); s.innerHTML=hd+(n===1?top:'')+'<div class="cols"><div class="col"></div><div class="col"></div></div><footer class="ft"><span class="mono">'+code+'</span><span class="pn"></span></footer>'; pagesEl.appendChild(s); return s; }
+  function newPage(n, cls, top){ var s=document.createElement('section'); s.className='page'+(cls?' '+cls:'')+(n===1&&!cls?' p1':''); s.innerHTML=hd+(n===1?top:'')+'<div class="cols"><div class="col"></div><div class="col"></div></div><footer class="ft"><span class="mono">'+code+'</span><span class="pn"></span></footer>'; pagesEl.appendChild(s); return s; }
   function fits(p){ return p.scrollHeight<=p.clientHeight+1; }
   /* 왼쪽 단부터 세로로 채우고, 안 들어가면 오른쪽 단, 그것도 차면 새 장 */
   function fill(pool, cls, top){
@@ -2837,12 +2865,15 @@ function paginate(){
 }
 function PrintModal({ src, onClose, flash }) {
   const [nameLine, setNameLine] = useState(true);
+  const slotKey = LS_PREFIX + "printslot:" + String(src.id || src.code || "");   // 시험지마다 기억(이 기기)
+  const [slot, setSlot] = useState(() => { try { const v = src.id || src.code ? localStorage.getItem(slotKey) : ""; if (v === "fix" || v === "flex") return v; } catch (e) {} return printSlotDefault(src.subject); });
+  const pickSlot = (v) => { setSlot(v); try { if (src.id || src.code) localStorage.setItem(slotKey, v); } catch (e) {} };
   const n = (src.questions || []).length;
   const level = LEVELS.indexOf(src.level) >= 0 ? src.level : "기본";
   const go = () => {
     const w = window.open("", "_blank");
     if (!w) return flash("팝업이 막혀 있습니다. 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요.");
-    const write = () => { try { w.document.open(); w.document.write(buildPrintHtml(src, { nameLine, noKey: !!src.noKey })); w.document.close(); } catch (e) {} };
+    const write = () => { try { w.document.open(); w.document.write(buildPrintHtml(src, { nameLine, noKey: !!src.noKey, slot })); w.document.close(); } catch (e) {} };
     if (hasTex(JSON.stringify(src.questions || []))) {   // 수식이 있으면 KaTeX 를 받은 뒤 그림(처음 인쇄에서 $x^2$ 글자 그대로 나오던 것, 2026-12-12 교차 검토). 창은 클릭 때 바로 열어야 팝업이 안 막힘
       try { w.document.write('<p style="font:16px sans-serif;padding:24px">수식을 준비하는 중…</p>'); } catch (e) {}
       katexReady(4000).then(write);
@@ -2857,6 +2888,9 @@ function PrintModal({ src, onClose, flash }) {
       <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
         <CheckRow on={nameLine} onToggle={() => setNameLine((v) => !v)}><Check on={nameLine} size={20} /><span style={{ fontSize: 14.5 }}>첫 장에 이름·날짜·점수 칸</span></CheckRow>
       </div>
+      <div style={{ fontSize: 13.5, color: C.sub, margin: "14px 0 6px" }}>풀이 칸</div>
+      <Seg value={slot} onChange={pickSlot} items={[["fix", "넉넉하게 (문제마다 같은 크기)"], ["flex", "내용만큼"]]} />
+      <p style={{ fontSize: 12.5, color: C.sub, margin: "6px 0 0", lineHeight: 1.5 }}>{slot === "fix" ? "문제 아래에 풀이를 쓸 자리가 넉넉하게 남아요. 쪽 수가 늘 수 있어요." : "문제 내용만큼만 차지해서 쪽 수가 줄어요."} 처음에는 수학이 "넉넉하게", 그 밖의 과목이 "내용만큼"이에요.</p>
       <p style={{ fontSize: 13.5, color: C.sub, margin: "12px 0 0" }}>문제 {n}개{n === 0 ? " — 문제가 없습니다" : ""}</p>
       <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
         <Btn onClick={go} disabled={n === 0}>인쇄 창 열기</Btn>
