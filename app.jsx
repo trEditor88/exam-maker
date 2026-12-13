@@ -83,8 +83,11 @@ const eggSound = (kind) => {
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.25, t + 0.01); g.gain.setValueAtTime(0.25, t + 2.99); g.gain.linearRampToValueAtTime(0, t + 3);
       o.start(t); o.stop(t + 3.02);
     } else if (kind === "laugh") {   // 웃음: 합성 소리는 "전혀 웃음 같지 않다"(사용자 2026-12-13) → 녹음 파일(eggLaughLoad 가 받아 둔 것). 아직 못 받았으면 조용히 넘어감
+      // 사용자 "아주 짧은 페이드인" + "웃다가 중간에 삐 나오고 점점 작아지게, 삐 중간에 사라지게": 0.06초에 커지고, 0.7초 뒤(삐 시작)부터 끝까지 줄어듦
       if (!EGG_LAUGH) return;
-      const s = ac.createBufferSource(); s.buffer = EGG_LAUGH; s.connect(ac.destination); s.start(t);
+      const s = ac.createBufferSource(), gl = ac.createGain(), end = t + EGG_LAUGH.duration;
+      gl.gain.setValueAtTime(0, t); gl.gain.linearRampToValueAtTime(1, t + 0.06); gl.gain.setValueAtTime(1, t + 0.7); gl.gain.linearRampToValueAtTime(0, end);
+      s.buffer = EGG_LAUGH; s.connect(gl); gl.connect(ac.destination); s.start(t);
       EGG_OSC.push(s); s.onended = () => { EGG_OSC = EGG_OSC.filter((x) => x !== s); };
       return;
     } else {   // 쿵: 낮게 떨어지는 소리 0.3초
@@ -4586,7 +4589,7 @@ function CodeScreen({ codeInput, setCodeInput, codeErr, busy, onLoad, onBack, to
       setWfx(word);
       ts.push(setTimeout(() => { setWfx(""); setFxDone(word); }, info.ms));
       if (word === "RIPPLE") { onDown = (e) => ring(e.clientX, e.clientY); document.addEventListener("pointerdown", onDown, { passive: true }); }
-      if (word === "BLACKNUT") { ts.push(setTimeout(() => eggSound("thud"), 1900)); ts.push(setTimeout(() => eggSound("beep"), 2000)); ts.push(setTimeout(() => eggSound("laugh"), 5100)); }   // 사용자 순서: 암전 → BLACKNUT 타이핑 → 빨간 도장 쿵·빨갛게 번쩍(삐 3초) → 어두워짐 → 웃음 → 밝아지며 테마
+      if (word === "BLACKNUT") { ts.push(setTimeout(() => eggSound("thud"), 1900)); ts.push(setTimeout(() => eggSound("laugh"), 2900)); ts.push(setTimeout(() => eggSound("beep"), 3600)); }   // 사용자 순서(2026-12-13 밤 고침): 암전 → BLACKNUT 타이핑 → 빨간 도장 쿵·번쩍 → 1초 뒤 웃음 → 웃는 중에 삐 3초 → 웃음이 작아져 삐 한가운데(5.1초)서 사라짐 → 밝아지며 테마
       if (word === "KARMA") [400, 1200, 2000, 2800].forEach((t) => ts.push(setTimeout(() => eggSound("thud"), t)));
     }
     return () => { ts.forEach(clearTimeout); eggSoundStop(); if (onDown) document.removeEventListener("pointerdown", onDown); setWfx(""); setFxDone(""); setRings([]); applyTheme(); };   // 단어를 지우거나 화면을 떠나면 원래 테마로
