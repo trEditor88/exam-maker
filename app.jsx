@@ -1031,16 +1031,33 @@ function branchKey(q) {
   if (String(q.passage || "").trim() && /^\s*\(\d{1,2}\)(?=\s|$)/.test(String(q.text || ""))) return "p:" + q.passage;
   return null;
 }
-/* 자동으로 붙는 시험지 제목(범위 → 제목)을 짧게(2026-12-13 사용자: 제목이 말이 많음): 22자 안이면 그대로, 길면 괄호 속 부연을 빼고 → 줄표·쌍점으로 나뉘면 마지막 덩어리(주제) → 그래도 길면 낱말 끝에서 자름 */
-function autoTitle(raw, max) {
-  max = max || 22;
-  const s = String(raw == null ? "" : raw).replace(/\s+/g, " ").trim();
-  if (s.length <= max) return s;
-  let t = s.replace(/\s*[(（\[【][^)）\]】]*[)）\]】]/g, "").trim();
-  const parts = t.split(/\s[—–-]\s|\s*[:：]\s+/).map((x) => x.trim()).filter(Boolean);
-  if (parts.length > 1) t = parts[parts.length - 1].length >= 4 ? parts[parts.length - 1] : parts[0];
-  if (t.length > max) { const cut = t.slice(0, max); const i = Math.max(cut.lastIndexOf(" "), cut.lastIndexOf("·"), cut.lastIndexOf(",")); t = i >= 8 ? cut.slice(0, i) : cut; }
-  return t.replace(/[\s·,~\-—–:：(（]+$/g, "") || s.slice(0, max);
+/* 자동으로 붙는 시험지 제목(범위 → 제목)을 짧게(2026-12-13 사용자: 제목이 말이 많음, 이전 시험지 제목·범위를 참고). prior = 이 사용자의 이전 시험지 제목들.
+   ① 길이: prior 가 3개 이상이면 그 제목들의 가운데 길이×1.3(12~24자), 아니면 22자. ② 그 안이면 그대로, 길면 괄호 속 부연을 빼고 줄표·쌍점으로 나뉘면 마지막 덩어리(주제), 괄호 속 "A ~ B" 범위는 "A~B" 한 토막으로 붙임, 그래도 길면 낱말 끝에서 자름. ③ prior 에 같은 제목이 있으면 뒤에 번호(2, 3…)를 붙여 구분 */
+function autoTitle(raw, max, prior) {
+  const clean = (x) => String(x == null ? "" : x).replace(/\s+/g, " ").trim();
+  const s = clean(raw);
+  const pl = (Array.isArray(prior) ? prior : []).map(clean).filter(Boolean);
+  if (!max) {
+    const ls = pl.slice(0, 8).map((x) => x.length).sort((a, b) => a - b);
+    max = ls.length >= 3 ? Math.min(24, Math.max(18, Math.round(ls[Math.floor(ls.length / 2)] * 1.3))) : 22;
+  }
+  let t = s;
+  if (s.length > max) {
+    const br = /[(（\[【]([^)）\]】]*)[)）\]】]/.exec(s);
+    t = s.replace(/\s*[(（\[【][^)）\]】]*[)）\]】]/g, "").trim();
+    const parts = t.split(/\s[—–-]\s|\s*[:：]\s+/).map((x) => x.trim()).filter(Boolean);
+    if (parts.length > 1) t = parts[parts.length - 1].length >= 4 ? parts[parts.length - 1] : parts[0];
+    const ends = (br ? br[1] : "").split(/\s*[~∼〜→]\s*/);
+    const chunk = (x) => x.split(/(?<!\d)·|·(?!\d)|,\s*/).map((y) => y.trim()).filter(Boolean);
+    const rg = ends.length === 2 && chunk(ends[0])[0] && chunk(ends[1]).length ? chunk(ends[0])[0] + "~" + chunk(ends[1]).pop() : "";
+    if (rg && (t + " (" + rg + ")").length <= max + 2) t = t + " (" + rg + ")";
+    else if (t.length > max) { const cut = t.slice(0, max); const i = Math.max(cut.lastIndexOf(" "), cut.lastIndexOf("·"), cut.lastIndexOf(",")); t = i >= 8 ? cut.slice(0, i) : cut; }
+    t = t.replace(/[\s·,~\-—–:：(（]+$/g, "") || s.slice(0, max);
+  }
+  const norm = (x) => x.replace(/\s+/g, "").toLowerCase();
+  const taken = new Set(pl.map(norm));
+  if (t && taken.has(norm(t))) { let n = 2; while (taken.has(norm(t + " " + n)) && n < 99) n++; t = t + " " + n; }
+  return t;
 }
 function qNums(qs) {
   const list = qs || [], keys = list.map(branchKey), out = [];
@@ -3710,7 +3727,7 @@ function PaperEditor({ draft, setDraft, flash, aiOk, hist, freshIds }) {
   );
 }
 
-function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, onExport, flash, toast, genInit, genAuto, genFiles, onGenInitUsed, onPrint, genFresh, genWeak, onGenPrepare, onGenQueued, keepOn, onKeep }) {   // keepOn: null = 아직 서버에 없는 시험지(보관 칸 숨김)
+function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, onExport, flash, toast, genInit, genAuto, genFiles, onGenInitUsed, onPrint, genFresh, genWeak, onGenPrepare, onGenQueued, keepOn, onKeep, priorTitles }) {   // keepOn: null = 아직 서버에 없는 시험지(보관 칸 숨김)
   /* 방금 AI 가 넣은 문항 묶음(2026-12-05): 기본 생성은 이 화면에서, 고급 발주는 서버가 넣은 것(genFresh = exam.gen). 표시 + 실행 취소 한 번으로 통째로 빼기 */
   const [fresh, setFresh] = useState(() => (genFresh && genFresh.ids && genFresh.ids.length ? { ids: new Set(genFresh.ids), n: genFresh.n || genFresh.ids.length, dropped: genFresh.dropped || 0, server: true } : null));
   const [weakInit] = useState(!!genWeak);
@@ -3854,7 +3871,7 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
     setDraft((d) => {   // 만드는 사이에 고친 내용 위에 넣는다(누른 때의 옛 draft 로 덮지 않게)
       const existing = d.questions.filter((q) => q.text.trim() || q.answers.length || (q.answerText || "").trim());
       const lv = info && LEVELS.indexOf(info.level) >= 0 && (!existing.length || !d.level || d.level === "기본") ? info.level : d.level;   // 고른 난이도를 시험지에(2026-12-12 신고: 발전으로 만들어도 기본)
-      return { ...d, questions: [...existing, ...add], title: d.title.trim() ? d.title : autoTitle(title || ""), subject: String(d.subject || "").trim() ? d.subject : (info && info.subject) || d.subject || "", level: lv };
+      return { ...d, questions: [...existing, ...add], title: d.title.trim() ? d.title : autoTitle(title || "", 0, priorTitles), subject: String(d.subject || "").trim() ? d.subject : (info && info.subject) || d.subject || "", level: lv };
     });
     setGenOpen(false);
     setFresh({ ids: new Set(add.map((q) => q.id)), n: add.length, dropped: (info && info.dropped) || 0, failed: (info && info.failed) || "" });
@@ -6746,7 +6763,7 @@ function ExamMaker() {
   const genPrepare = async (scope, hasPhotos, subj) => {
     if (!draft) return null;
     const { autoShare, ...base } = draft;
-    const title = (base.title || "").trim() || autoTitle(scope || (hasPhotos ? "사진으로 만든 문제" : "AI 문제")).slice(0, 80);
+    const title = (base.title || "").trim() || autoTitle(scope || (hasPhotos ? "사진으로 만든 문제" : "AI 문제"), 0, examsRef.current.filter((e) => e.id !== base.id).map((e) => e.title)).slice(0, 80);
     const next = { ...base, title, subject: String(base.subject || "").trim() ? base.subject : (subj || base.subject || ""), updatedAt: Date.now(), ...(autoShare && !base.code ? { genAutoShare: true } : {}) };
     if (!(await persist(upsert(examsRef.current, next)))) return null;
     setDraft(autoShare !== undefined ? { ...next, autoShare } : next);
@@ -7270,6 +7287,7 @@ function ExamMaker() {
         <EditorScreen
           draft={draft}
           setDraft={setDraft}
+          priorTitles={exams.filter((x) => x.id !== draft.id).map((x) => x.title)}
           keepOn={remote().kind === "server" && user && exams.some((x) => x.id === draft.id) ? !!draft.keep : null}
           onKeep={(k) => keepExam(draft.id, k)}
           dirty={dirty}
