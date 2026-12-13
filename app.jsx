@@ -1031,6 +1031,17 @@ function branchKey(q) {
   if (String(q.passage || "").trim() && /^\s*\(\d{1,2}\)(?=\s|$)/.test(String(q.text || ""))) return "p:" + q.passage;
   return null;
 }
+/* 자동으로 붙는 시험지 제목(범위 → 제목)을 짧게(2026-12-13 사용자: 제목이 말이 많음): 22자 안이면 그대로, 길면 괄호 속 부연을 빼고 → 줄표·쌍점으로 나뉘면 마지막 덩어리(주제) → 그래도 길면 낱말 끝에서 자름 */
+function autoTitle(raw, max) {
+  max = max || 22;
+  const s = String(raw == null ? "" : raw).replace(/\s+/g, " ").trim();
+  if (s.length <= max) return s;
+  let t = s.replace(/\s*[(（\[【][^)）\]】]*[)）\]】]/g, "").trim();
+  const parts = t.split(/\s[—–-]\s|\s*[:：]\s+/).map((x) => x.trim()).filter(Boolean);
+  if (parts.length > 1) t = parts[parts.length - 1].length >= 4 ? parts[parts.length - 1] : parts[0];
+  if (t.length > max) { const cut = t.slice(0, max); const i = Math.max(cut.lastIndexOf(" "), cut.lastIndexOf("·"), cut.lastIndexOf(",")); t = i >= 8 ? cut.slice(0, i) : cut; }
+  return t.replace(/[\s·,~\-—–:：(（]+$/g, "") || s.slice(0, max);
+}
 function qNums(qs) {
   const list = qs || [], keys = list.map(branchKey), out = [];
   let n = 0;
@@ -2777,8 +2788,8 @@ function buildPrintHtml(src, opts) {
 /* 한 장 높이는 A4(297mm)보다 조금 작게: 아이폰 사파리는 margin:0 을 무시하고 여백·주소 줄을 넣어 297mm 면 매 장 바닥글이 다음 장으로 넘어가 빈 장이 생김 */
 :root{--ac:${ac};--acSoft:${acSoft};--ink:#111;--sub:#6E6E73;--line:#D5D5DA}
 html,body{margin:0;background:#fff;color:var(--ink);font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:11pt;line-height:1.55}
-/* 양식은 족보닷컴 수능 대비 문제지 실측(좌우 여백 20mm, 단 폭 80mm, 번호 13.7pt, 발문 9.1~9.3pt, 선지 2열)에 맞춤(2026-12-13) */
-.page{position:relative;width:210mm;height:294mm;box-sizing:border-box;padding:15mm 20mm 18mm;page-break-after:always;break-after:page;overflow:hidden}
+/* 양식은 족보닷컴 수능 대비 문제지 실측(번호 13.7pt, 발문 9.1~9.3pt, 선지 2열)에 맞추되, 좌우 여백은 프린터가 안 잘리는 10mm 로 좁혀 문제를 좌우 끝 가까이 붙임(2026-12-13) */
+.page{position:relative;width:210mm;height:294mm;box-sizing:border-box;padding:15mm 10mm 18mm;page-break-after:always;break-after:page;overflow:hidden}
 .page:last-child{page-break-after:auto;break-after:auto}
 .wk .page{height:262mm}
 .page.tall{height:auto;min-height:262mm;overflow:visible}
@@ -2819,14 +2830,14 @@ sup,sub{font-size:.72em;line-height:0}
 .qbox{border:.17mm solid #000;border-radius:0;padding:1.2mm 2.4mm;margin:1.2mm 0 1.8mm;font-family:'Noto Serif KR','Batang','Nanum Myeongjo',serif;font-size:9.1pt;line-height:5.8mm;white-space:pre-wrap;background:#fff;font-weight:400;break-inside:avoid} .qbox+.qbox{margin-top:0}
 .qbl{display:none;white-space:nowrap} .qbox.bogi .qbl{display:block;text-align:center;font-weight:400;color:#111}
 .bl{padding-left:5.3mm;text-indent:-5.3mm}
-.fig{margin:1mm 0 2mm;text-align:center} .fig svg{max-width:62mm;max-height:50mm;height:auto;display:block;margin:0 auto}
+.fig{margin:1mm 0 2mm;text-align:center} .fig svg{max-width:70mm;max-height:50mm;height:auto;display:block;margin:0 auto}
 .short{margin:2mm 0 4mm 1mm;font-size:10.5pt} .short .line{display:inline-block;width:70mm;border-bottom:1px solid var(--ink);vertical-align:-1mm}
 .essay{margin:2mm 0 4mm;border:1px solid var(--line);border-radius:6px;padding:2mm 3mm} .essay i{display:block;height:7mm;border-bottom:1px dashed var(--line)} .essay i:last-child{border-bottom:none}
 .badge{flex:0 0 auto;background:var(--ac);color:#fff;font-size:8pt;font-weight:800;border-radius:999px;padding:.6mm 2.5mm;margin-top:.6mm} .av{font-weight:800;flex:0 0 auto} .ex{white-space:pre-wrap;color:#3A3A3C}
 .tbls{margin:0 0 4mm} .anst{border-collapse:collapse;margin:0 0 3mm;font-size:10.5pt} .anst th,.anst td{border:1px solid var(--line);padding:1.2mm 2.6mm;text-align:center;min-width:6mm} .anst th{background:#F5F5F7}
 .kx{display:flex;gap:2mm;align-items:flex-start;margin:0 0 2.5mm;font-size:10pt}
 .kx-txt{flex-direction:column;gap:1mm} .kx-txt .kh{display:flex;gap:2mm;align-items:center} .kx-txt .ex{padding-left:1mm} .exl{display:inline-block;color:var(--sub);font-size:8.5pt;font-weight:800;margin-right:1.5mm}
-.ft{position:absolute;left:20mm;right:20mm;bottom:11.5mm;display:flex;justify-content:space-between;font-size:8.5pt;color:var(--sub)} .mono{font-family:ui-monospace,Consolas,monospace;letter-spacing:.06em}
+.ft{position:absolute;left:10mm;right:10mm;bottom:11.5mm;display:flex;justify-content:space-between;font-size:8.5pt;color:var(--sub)} .mono{font-family:ui-monospace,Consolas,monospace;letter-spacing:.06em}
 .ft .pn{position:absolute;left:0;right:0;text-align:center;font-weight:700;font-size:9.1pt;color:#000}
 ${fixedSlot ? "/* 풀이 칸 고정: 문제마다 같은 높이의 풀이 자리(족보닷컴 문제지 식). 칸보다 큰 문제만 칸이 늘어남 */\n.col .q{min-height:73mm} .col .q+.q{margin-top:6mm}\n" : ""}@media screen{body{background:#EEE;padding:14mm 0 10mm} .page{background:#fff;margin:0 auto 10mm;box-shadow:0 2px 12px rgba(0,0,0,.12)} .bar{position:fixed;top:0;left:0;right:0;background:#1D1D1F;color:#fff;font-size:13px;padding:8px 14px;text-align:center;z-index:9} .bar button{margin-left:10px;font:inherit;padding:4px 12px;border-radius:999px;border:none;background:${ac};color:#fff;cursor:pointer}}
 @media print{.bar{display:none}}`;
@@ -3843,7 +3854,7 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
     setDraft((d) => {   // 만드는 사이에 고친 내용 위에 넣는다(누른 때의 옛 draft 로 덮지 않게)
       const existing = d.questions.filter((q) => q.text.trim() || q.answers.length || (q.answerText || "").trim());
       const lv = info && LEVELS.indexOf(info.level) >= 0 && (!existing.length || !d.level || d.level === "기본") ? info.level : d.level;   // 고른 난이도를 시험지에(2026-12-12 신고: 발전으로 만들어도 기본)
-      return { ...d, questions: [...existing, ...add], title: d.title.trim() ? d.title : title || "", subject: String(d.subject || "").trim() ? d.subject : (info && info.subject) || d.subject || "", level: lv };
+      return { ...d, questions: [...existing, ...add], title: d.title.trim() ? d.title : autoTitle(title || ""), subject: String(d.subject || "").trim() ? d.subject : (info && info.subject) || d.subject || "", level: lv };
     });
     setGenOpen(false);
     setFresh({ ids: new Set(add.map((q) => q.id)), n: add.length, dropped: (info && info.dropped) || 0, failed: (info && info.failed) || "" });
@@ -6670,7 +6681,7 @@ function ExamMaker() {
   };
   const remakeSave = (ex) => { openEditor(ex, true, true);   // 오답 변형은 복제처럼 자동 공유 안 함(남의 시험지 문항을 옮긴 것)
     flash("저장하면 내 시험지에 들어갑니다."); };
-  const practiceExam = (scope, subject) => { setGenInit(scope); setGenWeak(true); openEditor(normalizeExam({ id: uid(), subject: subject || "", title: `약점 보완 · ${scope}`.slice(0, 80) }), true); };
+  const practiceExam = (scope, subject) => { setGenInit(scope); setGenWeak(true); openEditor(normalizeExam({ id: uid(), subject: subject || "", title: `약점 보완 · ${autoTitle(scope, 16)}`.slice(0, 80) }), true); };
   const isActiveJob = (j) => ["queued", "running", "uploading"].includes(j.status);
   const genDismissed = () => { try { return JSON.parse(localStorage.getItem("exam-maker:genDismiss") || "[]"); } catch (e) { return []; } };
   /* 시험지 하나의 발주 상태: busy(생성 중) / fail(생성 실패, 닫기 전까지) / new(새로 만들어짐, 열어 보기 전까지) / null */
@@ -6735,7 +6746,7 @@ function ExamMaker() {
   const genPrepare = async (scope, hasPhotos, subj) => {
     if (!draft) return null;
     const { autoShare, ...base } = draft;
-    const title = (base.title || "").trim() || String(scope || (hasPhotos ? "사진으로 만든 문제" : "AI 문제")).replace(/\s+/g, " ").slice(0, 80);
+    const title = (base.title || "").trim() || autoTitle(scope || (hasPhotos ? "사진으로 만든 문제" : "AI 문제")).slice(0, 80);
     const next = { ...base, title, subject: String(base.subject || "").trim() ? base.subject : (subj || base.subject || ""), updatedAt: Date.now(), ...(autoShare && !base.code ? { genAutoShare: true } : {}) };
     if (!(await persist(upsert(examsRef.current, next)))) return null;
     setDraft(autoShare !== undefined ? { ...next, autoShare } : next);
