@@ -82,15 +82,10 @@ const eggSound = (kind) => {
       o.frequency.value = 1200;
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.25, t + 0.01); g.gain.setValueAtTime(0.25, t + 2.99); g.gain.linearRampToValueAtTime(0, t + 3);
       o.start(t); o.stop(t + 3.02);
-    } else if (kind === "laugh") {   // 웃음: 사용자 "웃음소리 같은 거"(2026-12-13). 톱니파를 '아' 소리 대역으로 걸러 짧게 6번 끊음, 갈수록 낮아짐, "블넛이 남자 웃음" → 낮은 남자 목소리 높이
-      const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 620; f.Q.value = 1.1; f.connect(ac.destination);
-      [150, 146, 141, 135, 128, 120].forEach((hz, i) => {
-        const oi = ac.createOscillator(), gi = ac.createGain(), at = t + i * 0.17;
-        oi.type = "sawtooth"; oi.frequency.value = hz; oi.frequency.setValueAtTime(hz, at); oi.frequency.linearRampToValueAtTime(hz * 0.82, at + 0.12);
-        gi.gain.setValueAtTime(0, at); gi.gain.linearRampToValueAtTime(0.32, at + 0.02); gi.gain.exponentialRampToValueAtTime(0.001, at + 0.13);
-        oi.connect(gi); gi.connect(f); oi.start(at); oi.stop(at + 0.15);
-        EGG_OSC.push(oi); oi.onended = () => { EGG_OSC = EGG_OSC.filter((x) => x !== oi); };
-      });
+    } else if (kind === "laugh") {   // 웃음: 합성 소리는 "전혀 웃음 같지 않다"(사용자 2026-12-13) → 녹음 파일(eggLaughLoad 가 받아 둔 것). 아직 못 받았으면 조용히 넘어감
+      if (!EGG_LAUGH) return;
+      const s = ac.createBufferSource(); s.buffer = EGG_LAUGH; s.connect(ac.destination); s.start(t);
+      EGG_OSC.push(s); s.onended = () => { EGG_OSC = EGG_OSC.filter((x) => x !== s); };
       return;
     } else {   // 쿵: 낮게 떨어지는 소리 0.3초
       o.frequency.value = 95; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.26);
@@ -100,6 +95,19 @@ const eggSound = (kind) => {
     o.connect(g); g.connect(ac.destination);
     EGG_OSC.push(o); o.onended = () => { EGG_OSC = EGG_OSC.filter((x) => x !== o); };
   } catch (e) {}
+};
+/* BLACKNUT 웃음 녹음(2026-12-13): egg-laugh.mp3(CC0, 출처 freesound.org/s/478934 kintana24 "evil laugh", 2.2초·14KB). 평소엔 안 받고, 코드 칸에 BLAC 까지 쳤을 때 한 번만 받아 풀어 둔다.
+   실패하면 다음 입력 때 다시. 파일을 바꾸면 ?v= 를 올릴 것 */
+let EGG_LAUGH = null, EGG_LAUGH_P = null;
+const eggLaughLoad = () => {
+  if (EGG_LAUGH || EGG_LAUGH_P || !EGG_AC) return;
+  const ac = EGG_AC;
+  EGG_LAUGH_P = fetch("egg-laugh.mp3?v=2")
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("http " + r.status))))
+    .then((b) => new Promise((ok, no) => { const p = ac.decodeAudioData(b, ok, no); if (p && p.catch) p.catch(() => {}); }))   // 옛 사파리는 콜백 방식만, 새 브라우저가 따로 돌려주는 promise 의 실패는 삼킴(콘솔 오류 방지)
+    .then((buf) => { EGG_LAUGH = buf; })
+    .catch(() => {})
+    .then(() => { EGG_LAUGH_P = null; });
 };
 const eggSoundStop = () => { EGG_OSC.forEach((o) => { try { o.stop(); } catch (e) {} }); EGG_OSC = []; };   // 칸을 지우거나 화면을 떠나면 소리도 끊음
 const EGG_SOUND_WORDS = ["BLACKNUT", "KARMA"];
@@ -2162,10 +2170,10 @@ function HomeHero({ d, user, onOpen, onAssign, onStudy, onCode }) {
   const todo = ((d && d.assigns) || []).filter((a) => !a.done && (!a.openAt || now >= a.openAt) && !(a.closeAt && now > a.closeAt));
   const next = todo.filter(assignDeadline).sort((a, b) => assignDeadline(a) - assignDeadline(b))[0];
   let title, sub, go;
-  if (d === null) { title = `안녕하세요, ${user.name} 👋`; sub = "오늘 할 일을 불러오는 중…"; go = null; }
-  else if (next) { const dl = assignDeadline(next); const dd = dDayLabel(dl, now); title = dd ? `${next.title} ${dd}` : `${next.title} 기한 지남`; sub = `${fmtDateTime(dl)} 마감 · 눌러서 바로 풀기`; go = () => onOpen(next.code); }
+  /* 2026-12-13 사용자 지시: 인사만 있는 파란 창(이름이 맨 위에 뜸)은 뺀다. 마감·확인 질문이 있을 때만 보여 준다 */
+  if (d === null || (!next && !d.pending)) return null;
+  if (next) { const dl = assignDeadline(next); const dd = dDayLabel(dl, now); title = dd ? `${next.title} ${dd}` : `${next.title} 기한 지남`; sub = `${fmtDateTime(dl)} 마감 · 눌러서 바로 풀기`; go = () => onOpen(next.code); }
   else if (d.pending) { title = `확인 질문 ${d.pending}개가 기다려요`; sub = "오답노트에서 답해 주면 다음 처리 때 반영됩니다."; go = onStudy; }
-  else { title = `안녕하세요, ${user.name} 👋`; sub = todo.length ? "'풀어야 할 시험'에서 골라 풀어 보세요." : "코드를 넣어 풀거나 새 시험지를 만들어 보세요."; go = todo.length ? onAssign : onCode; }
   return (
     <button className="em-btn em-hero" onClick={go || undefined} disabled={!go} aria-label={`${title}. ${sub}`}
       style={{ position: "relative", overflow: "hidden", width: "100%", textAlign: "left", border: "none", borderRadius: 20, padding: "18px 22px", margin: "0 0 18px", color: "#fff", background: "linear-gradient(120deg,#0066CC,#4A9EFF)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, cursor: go ? "pointer" : "default", fontFamily: FONT, boxShadow: "0 8px 24px rgba(0,102,204,.18)" }}>
@@ -4594,7 +4602,7 @@ function CodeScreen({ codeInput, setCodeInput, codeErr, busy, onLoad, onBack, to
   const takeCode = (v) => {
     const ko = HANGUL_RE.test(v); setFromKo(ko);
     const c = cleanCodeEgg(ko ? hangulToKeys(v) : v); setCodeInput(c);
-    if (c.length >= 4 && EGG_SOUND_WORDS.some((w) => w.startsWith(c))) eggSoundPrime();   // 효과음 단어를 치는 중: 입력(사람 조작) 안에서 소리 장치를 깨워 둔다
+    if (c.length >= 4 && EGG_SOUND_WORDS.some((w) => w.startsWith(c))) { eggSoundPrime(); if ("BLACKNUT".startsWith(c)) eggLaughLoad(); }   // 효과음 단어를 치는 중: 입력(사람 조작) 안에서 소리 장치를 깨워 두고, BLACKNUT 이면 웃음 파일을 미리 받음
   };
   const wrapRef = useRef(null);
   useEffect(() => {
