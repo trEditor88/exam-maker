@@ -240,6 +240,8 @@ ${EGG_THEMES.map((t) => `:root[data-theme="${t.id}"]{${themeVars(t.vars)}color-s
 @keyframes emWFade{0%{opacity:0}10%{opacity:.97}80%{opacity:.97}100%{opacity:0}}
 @keyframes emWGlow{0%,15%{opacity:0}40%{opacity:1}80%{opacity:.8}100%{opacity:0}}
 @keyframes emWKey{0%{opacity:.85}100%{opacity:.12}}
+.em-ko-caret{animation:emKoCaret 1s step-end infinite;}
+@keyframes emKoCaret{50%{opacity:0}}
 @keyframes emWTitle{0%,20%{opacity:0;transform:translateY(6px)}35%,80%{opacity:1;transform:none}100%{opacity:0}}
 @keyframes emWGrain{0%{transform:translate(0,0)}25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-1%)}}
 @keyframes emWType{to{width:calc(12ch + .96em)}}
@@ -4390,6 +4392,7 @@ function CodeScreen({ codeInput, setCodeInput, codeErr, busy, onLoad, onBack, to
   /* 한글 입력기가 글자를 조합하는 동안 칸 값을 바꾸면 조합 중 글자가 겹쳐 들어간다(시 → TTL). 조합 중에는 친 그대로 보여 주고(draft), 한 글자가 확정되면 영어로 바꾼다 */
   const [draft, setDraft] = useState(null);
   const composing = useRef(false);
+  const koShow = draft != null && HANGUL_RE.test(draft);
   const takeCode = (v) => { const ko = HANGUL_RE.test(v); setFromKo(ko); setCodeInput(cleanCodeEgg(ko ? hangulToKeys(v) : v)); };
   const wrapRef = useRef(null);
   useEffect(() => {
@@ -4409,7 +4412,7 @@ function CodeScreen({ codeInput, setCodeInput, codeErr, busy, onLoad, onBack, to
           <span style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: "0.12em", color: C.accent }}>시험 코드 입력</span>
           <QrIcon size={24} color={C.sub} />
         </div>
-        <div ref={wrapRef} onCompositionStart={() => { composing.current = true; }}
+        <div ref={wrapRef} style={{ position: "relative" }} onCompositionStart={() => { composing.current = true; }}
           onCompositionEnd={(e) => { composing.current = false; setDraft(null); takeCode(e.target.value || ""); }}
           onBlur={(e) => { if (composing.current) { composing.current = false; setDraft(null); takeCode(e.target.value || ""); } }}>
         <Field
@@ -4419,8 +4422,10 @@ function CodeScreen({ codeInput, setCodeInput, codeErr, busy, onLoad, onBack, to
           placeholder="코드 다섯 자리"
           maxLength={8}
           ariaLabel="공유 코드"
-          style={{ fontSize: 30, fontWeight: 800, letterSpacing: "0.32em", textIndent: "0.32em", textAlign: "center", padding: "16px 12px", textTransform: "uppercase", borderRadius: 14 }}
+          style={{ fontSize: 30, fontWeight: 800, letterSpacing: "0.32em", textIndent: "0.32em", textAlign: "center", padding: "16px 12px", textTransform: "uppercase", borderRadius: 14, ...(koShow ? { color: "transparent", caretColor: "transparent" } : {}) }}
         />
+        {/* 한글 입력기가 조합하는 동안 칸 속 글자는 숨기고, 바꾼 영어(codeInput)를 위에 겹쳐 보여 준다 → 치는 즉시 영어로 보임(2026-12-13 사용자) */}
+        {koShow && <div className="em-ko-live" aria-hidden="true" style={{ position: "absolute", inset: 0, boxSizing: "border-box", border: `1px solid ${C.accent}`, borderRadius: 14, background: C.field, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", fontFamily: FONT, fontSize: 30, fontWeight: 800, letterSpacing: "0.32em", textIndent: "0.32em", color: C.ink, whiteSpace: "pre" }}>{codeInput}<span className="em-ko-caret" style={{ display: "inline-block", width: 2, height: "1.1em", marginLeft: "-0.22em", background: C.accent }} /></div>}
         </div>
         <div aria-hidden="true" style={{ display: "flex", justifyContent: "center", gap: 10, margin: "12px 0 2px" }}>
           {[0, 1, 2, 3, 4].map((i) => (
