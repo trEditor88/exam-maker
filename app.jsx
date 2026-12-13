@@ -2779,9 +2779,10 @@ function buildPrintHtml(src, opts) {
   const title = src.title || "시험지", subject = src.subject || "", desc = src.desc || "", code = cleanCode(String(src.code || "")); /* 인쇄 창 스크립트·innerHTML 에 들어가므로 코드 글자만 */
   const head = `<header class="hd"><div class="tag"><span class="tag1">${esc(subject || "시험지")}</span><span class="tag2">${level}</span></div><div class="ttl">${esc(title)}</div><div class="logo">${quizKindLabel(items)}</div></header>`;
   let first = "";
-  if (opts.nameLine) first += `<div class="name">이름 <span class="blank"></span> 날짜 <span class="blank"></span> 점수 <span class="blank sm"></span> / ${items.length}</div>`;
+  const pillH = `<div class="pill">확인 문제</div>`;
+  if (opts.nameLine) first += `<div class="name"><span>이름 <span class="blank"></span> 날짜 <span class="blank"></span> 점수 <span class="blank sm"></span> / ${items.length}</span>${desc ? "" : `<span class="pill">확인 문제</span>`}</div>`;
   if (desc) first += `<div class="sec">안내 · 개념 정리</div><div class="box"><div class="boxh">읽고 시작하기</div><p>${esc(desc)}</p></div>`;
-  first += `<div class="pill">확인 문제</div>`;
+  if (desc || !opts.nameLine) first += pillH;
   /* 선지 길이: 한글·기호는 1.6, 영문·숫자 1, 띄어쓰기 .5 로 센다. 가장 긴 선지가 16 이하면 2열(족보닷컴 문제지처럼), 넘으면 세로 1열 */
   const wlen = (h) => { let u = 0; for (const ch of String(h).replace(/<[^>]*>/g, "").replace(/\u200b/g, "").replace(/&(amp|lt|gt|quot);/g, "&")) u += ch === " " ? 0.5 : ch.charCodeAt(0) > 0x2000 ? 1.6 : 1; return u; };
   const optHtml = (o) => { const hs = o.map((x) => mathHtml(x)); return `<div class="opts ${Math.max(0, ...hs.map(wlen)) <= 16 ? "g2" : "g1"}">${hs.map((h, i) => `<div class="o"><span class="m">${mark(i)}</span><span>${h}</span></div>`).join("")}</div>`; };
@@ -2810,14 +2811,11 @@ html,body{margin:0;background:#fff;color:var(--ink);font-family:'Pretendard','Ap
 .page:last-child{page-break-after:auto;break-after:auto}
 .wk .page{height:262mm}
 .page.tall{height:auto;min-height:262mm;overflow:visible}
-.hd{display:grid;grid-template-columns:auto 1fr auto;align-items:center;border:2px solid var(--ac);border-radius:14px;padding:5mm 6mm;margin:0 0 6mm}
-.tag{display:flex;flex-direction:column;gap:1mm;font-size:8.5pt;font-weight:800} .tag1{background:var(--acSoft);color:var(--ac);border-radius:6px;padding:1mm 3mm} .tag2{background:var(--ac);color:#fff;border-radius:6px;padding:1mm 3mm}
-.ttl{text-align:center;font-size:15pt;font-weight:800;letter-spacing:-.01em} .logo{font-size:9pt;font-weight:800;color:var(--ac);border:1.5px solid var(--ac);border-radius:999px;padding:1mm 3mm;white-space:nowrap}
-/* 둘째 장부터는 머리 띠를 낮게(배경 그래픽을 끄고 인쇄해도 보이게 색 칸 대신 테두리) */
-.page:not(.p1) .hd{padding:0 5mm;min-height:17mm;margin:0 0 6mm;border-width:1.5px;border-radius:12px}
-.page:not(.p1) .tag{flex-direction:row;gap:1.4mm} .page:not(.p1) .tag1,.page:not(.p1) .tag2{padding:.7mm 2.6mm;background:#fff;color:var(--ac);border:.3mm solid var(--ac)}
-.page:not(.p1) .ttl{font-size:14.5pt;text-align:left;padding-left:4mm} .page:not(.p1) .logo{font-size:8.6pt;padding:.7mm 3mm}
-.name{font-size:10pt;margin:0 0 3.2mm} .blank{display:inline-block;width:30mm;height:1.1em;border-bottom:1px solid var(--ink);margin:0 4mm 0 2mm;vertical-align:-0.25em} .blank.sm{width:14mm}
+.hd{display:grid;grid-template-columns:auto 1fr auto;align-items:center;border:1.5px solid var(--ac);border-radius:12px;padding:0 5mm;min-height:17mm;margin:0 0 5mm}
+/* 머리 띠는 모든 장에서 족보닷컴처럼 낮게(17mm). 배경 그래픽을 끄고 인쇄해도 보이게 색 칸 대신 테두리 */
+.tag{display:flex;flex-direction:row;gap:1.4mm;font-size:8.5pt;font-weight:800} .tag1,.tag2{padding:.7mm 2.6mm;background:#fff;color:var(--ac);border:.3mm solid var(--ac);border-radius:6px}
+.ttl{font-size:14.5pt;text-align:left;padding-left:4mm;font-weight:800;letter-spacing:-.01em} .logo{font-size:8.6pt;font-weight:800;color:var(--ac);border:1.5px solid var(--ac);border-radius:999px;padding:.7mm 3mm;white-space:nowrap}
+.name{font-size:10pt;margin:0 0 3.2mm;display:flex;align-items:center;justify-content:space-between} .name .pill{margin:0} .blank{display:inline-block;width:30mm;height:1.1em;border-bottom:1px solid var(--ink);margin:0 4mm 0 2mm;vertical-align:-0.25em} .blank.sm{width:14mm}
 .sec{display:inline-block;background:var(--ac);color:#fff;font-weight:800;font-size:10.5pt;border-radius:999px 999px 999px 0;padding:1.5mm 6mm;margin:0 0 2mm}
 .box{border:1.5px solid var(--ac);border-radius:0 10px 10px 10px;padding:3mm 5mm;margin:0 0 5mm;font-size:10pt} .boxh{font-weight:800;border-left:3px solid var(--ac);padding-left:2mm;margin-bottom:1.5mm} .box p{margin:0;white-space:pre-wrap}
 .pill{display:inline-block;border:1.5px solid var(--ac);color:var(--ac);font-weight:800;font-size:10pt;border-radius:999px;padding:.8mm 5mm;margin:0 0 4mm}
@@ -2827,8 +2825,8 @@ html,body{margin:0;background:#fff;color:var(--ink);font-family:'Pretendard','Ap
 .qh{display:block;position:relative;margin:0 0 .8mm}
 .qn{position:absolute;left:0;top:-1.2mm;font-weight:800;font-size:13.7pt;line-height:5.3mm;white-space:nowrap}
 .qt{font-weight:500;white-space:pre-wrap}
-.qh .qt{display:block;padding-left:5.8mm;text-indent:3.2mm;font-weight:700;font-size:9.3pt;line-height:5.3mm;text-align:justify;color:#000}
-.qt2{display:block;padding-left:5.8mm;font-weight:700;font-size:9.3pt;line-height:5.3mm;text-align:justify;margin:0 0 1.2mm}
+.qh .qt{display:block;padding-left:5.8mm;text-indent:3.2mm;font-weight:700;font-size:9.3pt;line-height:5.3mm;text-align:justify;color:#000;letter-spacing:.05em;word-spacing:.25em}
+.qt2{display:block;padding-left:5.8mm;font-weight:700;font-size:9.3pt;line-height:5.3mm;text-align:justify;margin:0 0 1.2mm;letter-spacing:.05em;word-spacing:.25em}
 .sub{color:var(--sub);font-weight:500;font-size:8.4pt}
 /* 원본 표시: 문제 맨 아래 오른쪽에 작은 연회색 글씨 */
 .q>.srcp{order:99;align-self:flex-end;margin:auto 0 0;border:none;padding:0;font-size:7.2pt;font-weight:500;color:#9a9a9a;white-space:nowrap}
@@ -2856,7 +2854,7 @@ sup,sub{font-size:.72em;line-height:0}
 .kx-txt{flex-direction:column;gap:1mm} .kx-txt .kh{display:flex;gap:2mm;align-items:center} .kx-txt .ex{padding-left:1mm} .exl{display:inline-block;color:var(--sub);font-size:8.5pt;font-weight:800;margin-right:1.5mm}
 .ft{position:absolute;left:10mm;right:10mm;bottom:11.5mm;display:flex;justify-content:space-between;font-size:8.5pt;color:var(--sub)} .mono{font-family:ui-monospace,Consolas,monospace;letter-spacing:.06em}
 .ft .pn{position:absolute;left:0;right:0;text-align:center;font-weight:700;font-size:9.1pt;color:#000}
-${fixedSlot ? "/* 풀이 칸 고정: 문제마다 같은 높이의 풀이 자리(족보닷컴 문제지 식). 칸보다 큰 문제만 칸이 늘어남 */\n.col .q{min-height:73mm} .col .q+.q{margin-top:6mm}\n" : ""}@media screen{body{background:#EEE;padding:14mm 0 10mm} .page{background:#fff;margin:0 auto 10mm;box-shadow:0 2px 12px rgba(0,0,0,.12)} .bar{position:fixed;top:0;left:0;right:0;background:#1D1D1F;color:#fff;font-size:13px;padding:8px 14px;text-align:center;z-index:9} .bar button{margin-left:10px;font:inherit;padding:4px 12px;border-radius:999px;border:none;background:${ac};color:#fff;cursor:pointer}}
+${fixedSlot ? "/* 풀이 칸 고정: 문제마다 같은 높이의 풀이 자리(족보닷컴 문제지 식). 칸보다 큰 문제만 칸이 늘어남 */\n.col .q{min-height:70mm} .col .q+.q{margin-top:6mm}\n" : ""}@media screen{body{background:#EEE;padding:14mm 0 10mm} .page{background:#fff;margin:0 auto 10mm;box-shadow:0 2px 12px rgba(0,0,0,.12)} .bar{position:fixed;top:0;left:0;right:0;background:#1D1D1F;color:#fff;font-size:13px;padding:8px 14px;text-align:center;z-index:9} .bar button{margin-left:10px;font:inherit;padding:4px 12px;border-radius:999px;border:none;background:${ac};color:#fff;cursor:pointer}}
 @media print{.bar{display:none}}`;
   const script = `
 /* 사파리(아이폰·아이패드·맥)는 자기 여백·주소 줄을 넣고 종이가 Letter 일 때도 있어 쓸 수 있는 높이가 270mm 까지 줄어든다 → 한 장을 더 낮게 */
