@@ -254,7 +254,8 @@ input[aria-label="공유 코드"]::placeholder{font-size:17px;font-weight:500;le
 .em-btn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;}
 @media (max-width:639px){.em-btn-grid{grid-template-columns:1fr 1fr;} .em-btn-grid > :last-child:nth-child(odd){grid-column:1 / -1;}}
 /* 내 시험지: 휴대폰은 카드, PC(1024px+)는 한 줄 목록 */
-.em-exam-list{display:grid;gap:12px;}
+.em-exam-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;}   /* minmax(0,…): 긴 제목(줄바꿈 없음)이 칸 폭을 늘려 휴대폰에서 카드가 화면 밖으로 넘치던 것 막음(2026-12-13) */
+.em-exam-main{max-width:100%;}
 .em-exam-item{background:${C.card};border:1px solid ${C.line};border-radius:18px;padding:14px 16px;box-shadow:${C.shadow};}
 .em-exam-item .em-exam-act{margin-top:8px;}
 @media (min-width:1024px){
@@ -2347,6 +2348,11 @@ function HomeScreen({ exams, recent, onNew, onList, onCode, onStudy, onOpenRecen
 /* 휴지통: 1달 동안 쓰지 않았거나 배정 마감 뒤 정리 기한이 지난 시험지. 30일 안에 되살릴 수 있다.
    2026-12-10 삭제 예정 알림 1단계: 줄마다 영구 삭제 날짜(KST)·남은 일수(글자+색), 삭제 빠른 순, 여러 개 골라 되살리기.
    목록(items)·다시 불러오기는 App 이 가진다(메뉴 배지·홈 안내와 같은 값) */
+/* 영구 삭제 경고(2026-12-13). 공유 문제가 지워지면 점수(results)는 남아 리포트 집계엔 들어가지만, 문제·해설 다시 보기(quizReview)와 코드별 결과 화면(results)은 공유 문제를 먼저 찾으므로 못 연다(교차 검토) */
+function trashWarn(usedN, subsN, asgN) {
+  const what = subsN && asgN ? "학생이 푼 기록이나 배정" : subsN ? "학생이 푼 기록" : "배정한 숙제";
+  return `그중 ${usedN}개는 ${what}이 있어요.` + (subsN ? " 점수는 리포트에 남지만, 그 시험지의 문제·해설 다시 보기와 응시 기록 화면은 더 열 수 없어요." : "") + (asgN ? " 배정한 숙제도 사라져요." : "");
+}
 function TrashModal({ items, failed, onRetry, onClose, onRestore, onPurge, busy }) {   // onRestore(목록, 보관?) → 실패한 id
   const now = Date.now();
   const list = useMemo(() => (items || []).slice().sort((a, b) => (a.purgeAt || 9e15) - (b.purgeAt || 9e15) || (a.title || "").localeCompare(b.title || "")), [items]);
@@ -2357,6 +2363,7 @@ function TrashModal({ items, failed, onRetry, onClose, onRestore, onPurge, busy 
   // 시도한 것만 고른 목록에서 빼고 실패한 것은 다시 넣는다(한 줄 '되살리기'가 다른 줄의 체크를 풀지 않게)
   const go = async (arr, keep) => { if (busy || !arr.length) return; const left = new Set((await onRestore(arr, keep)) || []); const tried = new Set(arr.map((x) => x.id)); setSel((s) => new Set([...s].filter((id) => !tried.has(id) || left.has(id)))); };
   const [purgeAsk, setPurgeAsk] = useState(false);
+  const usedN = picked.filter((it) => it.subs > 0 || it.asg > 0).length, subsN = picked.filter((it) => it.subs > 0).length, asgN = picked.filter((it) => it.asg > 0).length;   // 영구 삭제 경고: 응시 기록·배정이 있는 시험지(2026-12-13)
   const purge = async () => { if (busy || !picked.length || !onPurge) return; setPurgeAsk(false); const arr = picked; const left = new Set((await onPurge(arr)) || []); const tried = new Set(arr.map((x) => x.id)); setSel((s) => new Set([...s].filter((id) => !tried.has(id) || left.has(id)))); };
   const boxStyle = { width: 22, height: 22, margin: 0, accentColor: "var(--em-accent)", cursor: "pointer", flex: "0 0 auto" };
   return (
@@ -2383,7 +2390,7 @@ function TrashModal({ items, failed, onRetry, onClose, onRestore, onPurge, busy 
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end", margin: "-2px 0 10px" }}>
           {purgeAsk ? (
             <>
-              <span role="alert" style={{ fontSize: 13.5, color: C.bad, flex: "1 1 220px" }}>{`선택한 ${picked.length}개를 지금 영구 삭제할까요? 되살릴 수 없어요. 응시 기록은 남습니다.`}</span>
+              <span role="alert" style={{ fontSize: 13.5, color: C.bad, flex: "1 1 220px", lineHeight: 1.5 }}>{`선택한 ${picked.length}개를 지금 영구 삭제할까요? 되살릴 수 없어요.`}{usedN ? <strong style={{ display: "block", marginTop: 4 }}>{trashWarn(usedN, subsN, asgN)}</strong> : null}</span>
               <Btn kind="danger" disabled={busy || !picked.length} onClick={purge} style={{ width: "auto", padding: "9px 14px", fontSize: 14, minHeight: 44 }}>영구 삭제</Btn>
               <Btn kind="ghost" onClick={() => setPurgeAsk(false)} style={{ width: "auto", padding: "9px 14px", fontSize: 14, minHeight: 44 }}>취소</Btn>
             </>
@@ -2408,6 +2415,8 @@ function TrashModal({ items, failed, onRetry, onClose, onRestore, onPurge, busy 
                   {tag && <span className={"em-chip " + tag.tone}>{tag.t}</span>}
                   {it.purgeAt ? <span style={{ whiteSpace: "nowrap" }} title={it.seen === false ? "삭제 예정 알림을 본 날부터 7일은 지우지 않아 더 늦어질 수 있어요" : undefined}>{purgeWhen(it)} 영구 삭제</span> : null}
                   {it.code ? <span style={{ whiteSpace: "nowrap" }}>코드 {it.code}</span> : null}
+                  {it.subs > 0 && <span className="em-chip warn" title="영구 삭제하면 점수만 남고 문제 다시 보기·응시 기록 화면은 못 열어요">{`응시 ${it.subs}`}</span>}
+                  {it.asg > 0 && <span className="em-chip warn" title="영구 삭제하면 배정한 숙제도 사라져요">{`배정 ${it.asg}`}</span>}
                   {blank && <span className="em-chip neutral" title="제목이 없고 문항이 1개 이하라 알림 개수에서 뺍니다">빈 초안</span>}
                 </span>
               </span>
