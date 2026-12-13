@@ -43,17 +43,79 @@ const THEME_2MH = { bg: "#060A06", card: "#101810", field: "#172117", ink: "#ECF
 const EGG_EMOJI = "\u270C\u{1F3FC}\u{1F3D8}\uFE0F\u{1F449}\u{1F3FC}";   // ✌🏼🏘️👉🏼 (사용자가 보낸 표지의 이모지 배열)
 /* 애플 기기(아이폰·아이패드·맥)는 기기의 이모지 글꼴로 그리고, 그 밖에서는 Noto Emoji 그림(Google, Apache License 2.0, github.com/googlefonts/noto-emoji 2D/png/512 → 200px WebP)을 쓴다.
    애플 이모지 그림은 파일로 넣지 않는다(애플 기기 밖 배포 허락 없음, 2026-12-13) */
-/* 이스터에그 ③ 단어(2026-12-13 사용자): 풀기 코드 칸에 단어를 치면 한 줄 + 짧은 화면 효과 → 그 테마 미리보기(이 화면에서만) + 숨은 테마 열림. 서버 요청 없음.
+/* 이스터에그 단어(2026-12-13 사용자, 2MH41K 도 같은 규칙으로 통일): 풀기 코드 칸에 단어를 통째로 치면 한 줄 + 짧은 화면 효과 → 그 테마 미리보기(이 화면에서만) + 숨은 테마 열림. 서버 요청 없음.
    진짜 공유 코드는 EGG_RESERVED 로 시작하지 않는다(worker lib/util.js RESERVED_CODE_PREFIXES 와 같이 고칠 것) */
-const EGG_WORDS = {
-  RUNAWAY: { line: "RUNAWAY · Kanye West · 2010", lang: "en", ms: 4600, theme: "runaway", at: 3300 },
-  ANECDOTE: { line: "THE ANECDOTE · E SENS · 2015", lang: "en", ms: 4800, theme: "anecdote", at: 3500 },
-  RIPPLE: { line: "파급효과 · JUST MUSIC · 2014", lang: "ko", ms: 4600, theme: "ripple", at: 3400 },
+const EGG_WORDS = {   // url: 효과가 끝나면 '공식 음원 듣기' 링크(음원은 사이트에 올리지 않는다)
+  "2MH41K": { line: "2 MANY HOMES 4 1 KID · JUSTHIS · 2016", lang: "en", ms: 4300, theme: "2mh41k", at: 3150, url: "https://open.spotify.com/search/2%20MANY%20HOMES%204%201%20KID" },
+  RUNAWAY: { line: "RUNAWAY · Kanye West · 2010", lang: "en", ms: 4600, theme: "runaway", at: 3300, url: "https://open.spotify.com/track/3DK6m7It6Pw857FcQftMds" },
+  ANECDOTE: { line: "THE ANECDOTE · E SENS · 2015", lang: "en", ms: 4800, theme: "anecdote", at: 3500, url: "https://open.spotify.com/album/2C6c7NXZwrSOqCNzrfNI4Q" },
+  RIPPLE: { line: "파급효과 · JUST MUSIC · 2014", lang: "ko", ms: 4600, theme: "ripple", at: 3400, url: "https://open.spotify.com/album/37LAK27iNymL3iUzum8N8G" },
 };
 // 파급효과 효과의 빗줄기: [가로 %, 시작 지연 초, 빨강 여부] — 매번 같은 자리(무작위 아님)
 const EGG_RAIN = Array.from({ length: 36 }, (_, i) => [(i * 37) % 100 + (i % 3) * 0.7, 1.3 + ((i * 7) % 10) * 0.07, i % 9 === 4]);
 // 파급효과: 캔버스에 붓으로 튀긴 물감 방울 [x%, y%, 가로 반지름%, 세로 반지름%, 기울기, 0 빨강·1 검정, 나오는 순서 초]
 const EGG_FLICK = [[37.13,43.03,3.85,4.04,0,0,0.041],[38.45,41.96,3.02,3.29,0,0,0.063],[39.88,43.05,2.18,2.47,0,0,0.055],[42.32,43.4,3.93,4.3,0,0,0.049],[39.03,42.4,3.06,2.92,0,0,0.015],[39.01,42.48,2.93,3.06,0,0,0.067],[36.78,42.04,3.0,3.29,0,0,0.037],[38.39,46.4,3.99,4.55,0,0,0.057],[38.68,43.22,2.58,2.47,0,0,0.061],[53.69,53.98,2.34,1.45,28,0,0.148],[67.18,64.67,0.76,0.47,28,0,0.229],[48.97,50.57,2.91,1.8,28,0,0.12],[69.9,60.27,0.76,0.47,28,0,0.232],[59.46,57.85,1.63,1.01,28,0,0.181],[46.73,46.62,3.78,2.34,28,0,0.103],[65.21,54.48,1.28,0.8,28,0,0.2],[47.44,46.06,3.56,2.2,28,0,0.105],[48.75,48.72,2.97,1.84,28,0,0.116],[48.8,49.55,2.57,1.59,28,0,0.118],[62.11,53.03,1.77,1.1,28,0,0.183],[50.14,48.2,3.48,2.15,28,0,0.121],[65.68,56.75,1.9,1.18,28,0,0.206],[49.87,48.64,3.35,2.07,28,0,0.121],[62.12,52.88,2.42,1.5,28,0,0.183],[50.17,48.16,3.25,2.01,28,0,0.121],[34.31,52.55,0.5,0.42,118,0,0.116],[50.46,50.92,0.69,0.58,32,0,0.141],[30.29,34.78,0.93,0.78,216,0,0.122],[50.89,38.68,1.06,0.89,345,0,0.132],[44.6,35.02,0.59,0.5,312,0,0.106],[52.95,31.71,0.7,0.59,327,0,0.161],[44.77,59.42,1.47,1.24,68,0,0.154],[45.04,62.74,1.41,1.18,71,0,0.172],[29.87,34.17,0.54,0.45,217,0,0.127],[56.97,47.6,0.69,0.58,14,0,0.173],[36.37,31.81,1.34,1.13,254,0,0.112],[30.93,35.78,0.62,0.52,215,0,0.115],[37.72,34.38,0.68,0.57,259,0,0.096],[23.09,35.03,1.11,0.93,201,0,0.164],[35.62,63.06,0.65,0.54,101,0,0.17],[48.45,43.51,0.92,0.77,6,0,0.113],[46.7,45.97,0.83,0.7,22,0,0.105],[32.07,38.38,0.83,0.69,206,0,0.101],[53.51,28.4,1.16,0.97,321,0,0.175],[34.09,27.43,0.58,0.49,249,0,0.141],[45.08,43.96,1.44,1.21,13,0,0.092],[33.39,21.59,0.44,0.37,252,0,0.173],[50.0,49.41,0.91,0.82,20,1,0.15],[61.5,54.12,0.72,0.65,20,1,0.15],[32.0,52.94,0.65,0.59,20,1,0.15],[41.0,30.59,0.59,0.53,20,1,0.15],[69.0,60.0,0.85,0.76,20,1,0.15]];
+/* 장난 단어(2026-12-13): 원본은 reports/2026-12-13_장난단어_shots/words.py — 거기서 고치고 다시 쓴다. [종류 s 욕·k 한글 영타·j 장난, 한 줄] */
+const EGG_PRANK = {
+  "TLQKF": ["s", "한/영 키가 영어로 돼 있었네요. 다행이에요.", "한글로 쳐도 영어로 바뀌어요. 그 말은 코드가 아니고요."],
+  "WHSSK": ["s", "한/영 키가 영어예요. 방금 건 못 본 걸로 할게요.", "방금 건 못 본 걸로 할게요."],
+  "WHCRK": ["s", "한/영 키 덕분에 살았네요.", "그런 코드는 없어요. 한글로 쳐도요."],
+  "QUDTL": ["s", "한/영 키가 영어예요. 끝까지 안 친 건 잘했어요.", "끝까지 안 친 건 잘했어요."],
+  "ROTOR": ["s", "한/영 키가 영어예요. 로터 아닌 거 알아요.", "로터 아닌 거 알아요."],
+  "ALCLS": ["s", "한/영 키가 영어예요. 진정하고 코드 다섯 자.", "진정하고 코드 다섯 자."],
+  "EKRCU": ["s", "한/영 키가 영어예요. 네, 조용히 기다릴게요.", "네, 조용히 기다릴게요."],
+  "HHHHH": ["s", "한/영 키가 영어예요. 그 손가락은 받은 걸로 할게요.", "그 손가락은 받은 걸로 할게요."],
+  "FUCKU": ["s", "그런 코드는 없어요. 마음은 전해졌어요.", "그런 코드는 없어요. 마음은 전해졌어요."],
+  "FUCKY": ["s", "그런 코드는 없어요. 마음은 전해졌어요.", "그런 코드는 없어요. 마음은 전해졌어요."],
+  "FUCKS": ["s", "그런 코드는 없어요. 숨 한 번 쉬고 다시.", "그런 코드는 없어요. 숨 한 번 쉬고 다시."],
+  "FUCKE": ["s", "그런 코드는 없어요. 숨 한 번 쉬고 다시.", "그런 코드는 없어요. 숨 한 번 쉬고 다시."],
+  "SHITT": ["s", "그런 코드는 없어요. 다섯 자 채우느라 고생했어요.", "그런 코드는 없어요. 다섯 자 채우느라 고생했어요."],
+  "BITCH": ["s", "그런 코드는 없어요. 다섯 자는 맞췄네요.", "그런 코드는 없어요. 다섯 자는 맞췄네요."],
+  "ASSHO": ["s", "그런 코드는 없어요.", "그런 코드는 없어요."],
+  "DICKS": ["s", "그런 코드는 없어요.", "그런 코드는 없어요."],
+  "PENIS": ["s", "생물 단원 코드는 선생님이 따로 줘요.", "생물 단원 코드는 선생님이 따로 줘요."],
+  "TLGJA": ["k", "한/영 키가 영어예요. 시험 코드는 영어 다섯 자예요.", "시험 코드는 영어 다섯 자예요."],
+  "EKQWL": ["k", "답지는 코드로 안 나와요. 한/영 키도 확인해요.", "답지는 코드로 안 나와요."],
+  "AHFFK": ["k", "한/영 키가 영어예요. 몰라도 돼요, 그래서 푸는 거예요.", "몰라도 돼요, 그래서 푸는 거예요."],
+  "WHFFU": ["k", "한/영 키가 영어예요. 세수 한 번 하고 와요.", "세수 한 번 하고 와요."],
+  "WLQDP": ["k", "한/영 키가 영어예요. 종 치면 가요.", "종 치면 가요."],
+  "SHWOA": ["k", "한/영 키가 영어예요. 재미는 점수 나오면 생겨요.", "재미는 점수 나오면 생겨요."],
+  "RHDQN": ["k", "한/영 키가 영어예요. 공부하러 온 거 맞네요.", "공부하러 온 거 맞네요."],
+  "EOQKR": ["k", "한/영 키가 영어예요. 대박은 채점 뒤에.", "대박은 채점 뒤에."],
+  "ANJDK": ["k", "한/영 키가 영어예요. 여기는 코드 다섯 자 넣는 곳이에요.", "여기는 코드 다섯 자 넣는 곳이에요."],
+  "RORNF": ["k", "한/영 키가 영어예요. 꿀은 없어요.", "꿀은 없어요."],
+  "DKSSU": ["k", "한/영 키가 영어예요. 안녕하세요.", "안녕하세요."],
+  "GKRRY": ["k", "한/영 키가 영어예요. 네, 학교예요.", "네, 학교예요."],
+  "ZZZZZ": ["k", "한/영 키가 영어예요. ㅋㅋㅋㅋㅋ 는 들었어요.", "ㅋㅋㅋㅋㅋ 는 들었어요."],
+  "GGGGG": ["k", "한/영 키가 영어예요. ㅎㅎㅎㅎㅎ.", "ㅎㅎㅎㅎㅎ."],
+  "BBBBB": ["k", "한/영 키가 영어예요. 울지 말고요.", "울지 말고요."],
+  "DDDDD": ["k", "한/영 키가 영어예요. ㅇㅇ, 코드는요?", "ㅇㅇ, 코드는요?"],
+  "HELLO": ["j", "안녕하세요. 코드는요?", "안녕하세요. 코드는요?"],
+  "ADMIN": ["j", "관리자 문은 여기가 아니에요.", "관리자 문은 여기가 아니에요."],
+  "LOGIN": ["j", "이미 들어와 있어요.", "이미 들어와 있어요."],
+  "GUEST": ["j", "어서 오세요. 코드는 선생님께 받아요.", "어서 오세요. 코드는 선생님께 받아요."],
+  "TESTS": ["j", "시험은 코드가 있어야 열려요.", "시험은 코드가 있어야 열려요."],
+  "TEST1": ["j", "시험은 코드가 있어야 열려요.", "시험은 코드가 있어야 열려요."],
+  "12345": ["j", "비밀번호도 이렇게 하면 안 돼요.", "비밀번호도 이렇게 하면 안 돼요."],
+  "00000": ["j", "코드에는 0 이랑 1 을 아예 안 써요.", "코드에는 0 이랑 1 을 아예 안 써요."],
+  "11111": ["j", "코드에는 0 이랑 1 을 아예 안 써요.", "코드에는 0 이랑 1 을 아예 안 써요."],
+  "AAAAA": ["j", "비명은 시험 끝나고.", "비명은 시험 끝나고."],
+  "ABCDE": ["j", "알파벳 순서는 맞아요.", "알파벳 순서는 맞아요."],
+  "QWERT": ["j", "키보드 첫 줄 잘 치네요.", "키보드 첫 줄 잘 치네요."],
+  "ASDFG": ["j", "둘째 줄도 잘 치네요.", "둘째 줄도 잘 치네요."],
+  "CHEAT": ["j", "그 기능은 없어요. 앞으로도요.", "그 기능은 없어요. 앞으로도요."],
+  "HACKS": ["j", "그런 문은 없어요.", "그런 문은 없어요."],
+  "HACKE": ["j", "그런 문은 없어요.", "그런 문은 없어요."],
+  "ANSWE": ["j", "답은 풀어야 나와요.", "답은 풀어야 나와요."],
+  "PASSW": ["j", "비밀번호는 여기 넣는 게 아니에요.", "비밀번호는 여기 넣는 게 아니에요."],
+  "MONEY": ["j", "돈으로 사는 점수는 없어요.", "돈으로 사는 점수는 없어요."],
+  "PIZZA": ["j", "급식 메뉴는 급식 사이트에 있어요.", "급식 메뉴는 급식 사이트에 있어요."],
+  "SLEEP": ["j", "자면 시험지가 안 열려요.", "자면 시험지가 안 열려요."],
+  "LOLOL": ["j", "웃는 건 좋아요. 코드도 주세요.", "웃는 건 좋아요. 코드도 주세요."],
+  "XXXXX": ["j", "다 틀렸다는 뜻은 아니죠?", "다 틀렸다는 뜻은 아니죠?"],
+  "HELPP": ["j", "코드는 선생님이 알려 줘요.", "코드는 선생님이 알려 줘요."],
+  "HELPM": ["j", "코드는 선생님이 알려 줘요.", "코드는 선생님이 알려 줘요."],
+};
 const EGG_RESERVED = ["2MH41", "RUNAW", "ANECD", "RIPPL"];
 // 코드 칸 정리: 보통은 5자, 이스터에그 단어의 앞부분을 치는 중일 때만 8자까지
 const cleanCodeEgg = (v) => { const s = String(v == null ? "" : v).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8); return s.length > 5 && Object.keys(EGG_WORDS).some((w) => w.startsWith(s)) ? s : s.slice(0, 5); };
@@ -736,9 +798,21 @@ const errMsg = (r, over) => (over && r && over[r.error]) || ERR[r && r.error] ||
 /* ── 유틸 ────────────────────────────────────── */
 const uid = () => Math.random().toString(36).slice(2, 10);
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const makeCode = () =>
-  Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join("");
+const makeCode = () => {   // 로컬 모드 발급: 이스터에그·장난 단어 코드는 피함(서버는 worker codeReserved)
+  for (;;) { const c = Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join(""); if (!EGG_PRANK[c] && !EGG_RESERVED.some((p) => c.startsWith(p))) return c; }
+};
 const cleanCode = (v) => v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
+/* 한글 자판(두벌식) 상태로 친 글자 → 같은 자리 영어 글자(2026-12-13 사용자: 코드 칸은 한/영 키가 한글이어도 먹게). 시 → TL, ㅋ → Z, 왜 → DHO */
+const KEY2 = { "ㄱ": "r", "ㄲ": "R", "ㄴ": "s", "ㄷ": "e", "ㄸ": "E", "ㄹ": "f", "ㅁ": "a", "ㅂ": "q", "ㅃ": "Q", "ㅅ": "t", "ㅆ": "T", "ㅇ": "d", "ㅈ": "w", "ㅉ": "W", "ㅊ": "c", "ㅋ": "z", "ㅌ": "x", "ㅍ": "v", "ㅎ": "g",
+  "ㅏ": "k", "ㅐ": "o", "ㅑ": "i", "ㅒ": "O", "ㅓ": "j", "ㅔ": "p", "ㅕ": "u", "ㅖ": "P", "ㅗ": "h", "ㅘ": "hk", "ㅙ": "ho", "ㅚ": "hl", "ㅛ": "y", "ㅜ": "n", "ㅝ": "nj", "ㅞ": "np", "ㅟ": "nl", "ㅠ": "b", "ㅡ": "m", "ㅢ": "ml", "ㅣ": "l",
+  "ㄳ": "rt", "ㄵ": "sw", "ㄶ": "sg", "ㄺ": "fr", "ㄻ": "fa", "ㄼ": "fq", "ㄽ": "ft", "ㄾ": "fx", "ㄿ": "fv", "ㅀ": "fg", "ㅄ": "qt" };
+const HG_CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ", HG_JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ", HG_JONG = ["", "ㄱ", "ㄲ", "ㄳ", "ㄴ", "ㄵ", "ㄶ", "ㄷ", "ㄹ", "ㄺ", "ㄻ", "ㄼ", "ㄽ", "ㄾ", "ㄿ", "ㅀ", "ㅁ", "ㅂ", "ㅄ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"];
+const HANGUL_RE = /[\u3131-\u318E\uAC00-\uD7A3]/;
+const hangulToKeys = (v) => Array.from(String(v == null ? "" : v)).map((ch) => {
+  const n = ch.charCodeAt(0) - 0xAC00;
+  if (n >= 0 && n < 11172) return KEY2[HG_CHO[Math.floor(n / 588)]] + KEY2[HG_JUNG[Math.floor((n % 588) / 28)]] + (n % 28 ? KEY2[HG_JONG[n % 28]] : "");
+  return KEY2[ch] || ch;
+}).join("");
 const range = (n) => [...Array(n).keys()];
 
 function shuffled(arr) {
@@ -4282,30 +4356,12 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
 function CodeScreen({ codeInput, setCodeInput, codeErr, busy, onLoad, onBack, toast, user, onOpenCode }) {
   const server = remote().kind === "server" && !!user;
   const [d] = useHomeData(server ? user : null, server ? "server" : "local");   // 배정된 시험지(홈과 같은 캐시)
-  /* 이스터에그 ②(2026-12-10): 코드 칸이 2MH41 이면 한 글자 칸이 하나 더 생기고, 거기 K 면 앨범 제목 한 줄(저스디스 정규 1집, 2016).
-     화면 장식일 뿐: 서버 요청·저장·다른 기능 없음, 입력값을 화면에 다시 쓰지 않음(고정 문구만). 실제 코드는 이 접두어로 발급되지 않는다(worker lib/util.js codeReserved) */
-  const egg = codeInput === "2MH41";
-  const [egg2, setEgg2] = useState("");
-  useEffect(() => { if (!egg) setEgg2(""); }, [egg]);
-  /* 2026-12-13 사용자: K 를 치면 옅은 초록 배경에 ✌🏼🏘️👉🏼 → 옅은 빨간 불빛 → 어두워지고, 화면이 2MH41K 테마로 바뀐다(이 화면에 있는 동안만 미리보기).
-     계정 → 화면 색에 2MH41K 가 생긴다(이 기기 localStorage 표시 하나). 서버 요청 없음 */
-  const hit = egg && egg2 === "K";
-  const [fx, setFx] = useState(false);
-  useEffect(() => {
-    if (!hit) return;
-    eggThemeUnlock();
-    let reduce = false;
-    try { reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
-    const pref0 = themeGet();   // 효과 도중 계정에서 테마를 바꿨으면 미리보기로 덮어쓰지 않는다(교차 검토)
-    const dark = () => { if (themeGet() === pref0) document.documentElement.setAttribute("data-theme", EGG_THEME); };
-    const ts = [];
-    if (reduce) dark();
-    else { setFx(true); ts.push(setTimeout(dark, 3150), setTimeout(() => setFx(false), 4300)); }
-    return () => { ts.forEach(clearTimeout); setFx(false); applyTheme(); };   // 코드를 바꾸거나 화면을 떠나면 원래 테마로
-  }, [hit]);
-  /* 이스터에그 ③ 단어(2026-12-13): RUNAWAY·ANECDOTE·RIPPLE → 한 줄 + 짧은 효과. RIPPLE(파급효과)은 이젤 위 흰 캔버스에 붓으로 물감을 튀기고 비가 내림, 칸에 있는 동안은 누른 자리에 물감 자국 */
+  /* 이스터에그(2026-12-10~13): 코드 칸에 2MH41K·RUNAWAY·ANECDOTE·RIPPLE 을 통째로 치면 한 줄 + 효과 → 그 테마 미리보기(이 화면에서만) + 숨은 테마 열림, 효과가 끝나면 공식 음원 링크.
+     화면 장식일 뿐: 서버 요청·다른 기능 없음, 입력값을 화면에 다시 쓰지 않음(고정 문구만). 실제 코드는 이 접두어로 발급되지 않는다(worker lib/util.js codeReserved) */
+  /* RIPPLE(파급효과)은 이젤 위 흰 캔버스에 붓으로 물감을 튀기고 비가 내림, 칸에 있는 동안은 누른 자리에 물감 자국 */
   const word = EGG_WORDS[codeInput] ? codeInput : "";
   const [wfx, setWfx] = useState("");
+  const [fxDone, setFxDone] = useState("");   // 효과가 끝난 단어(그때 음원 링크를 보여 줌)
   const [rings, setRings] = useState([]);
   useEffect(() => {
     if (!word) return;
@@ -4319,15 +4375,31 @@ function CodeScreen({ codeInput, setCodeInput, codeErr, busy, onLoad, onBack, to
     ts.push(setTimeout(() => { if (themeGet() === pref0) document.documentElement.setAttribute("data-theme", info.theme); }, reduce ? 0 : info.at));
     const ring = (x, y) => { const id = ++n; setRings((r) => (r.length >= 40 ? r : r.concat({ id, x, y }))); ts.push(setTimeout(() => setRings((r) => r.filter((q) => q.id !== id)), 1600)); };
     let onDown = null;
-    if (!reduce) {
+    if (reduce) setFxDone(word);
+    else {
       setWfx(word);
-      ts.push(setTimeout(() => setWfx(""), info.ms));
+      ts.push(setTimeout(() => { setWfx(""); setFxDone(word); }, info.ms));
       if (word === "RIPPLE") { onDown = (e) => ring(e.clientX, e.clientY); document.addEventListener("pointerdown", onDown, { passive: true }); }
     }
-    return () => { ts.forEach(clearTimeout); if (onDown) document.removeEventListener("pointerdown", onDown); setWfx(""); setRings([]); applyTheme(); };   // 단어를 지우거나 화면을 떠나면 원래 테마로
+    return () => { ts.forEach(clearTimeout); if (onDown) document.removeEventListener("pointerdown", onDown); setWfx(""); setFxDone(""); setRings([]); applyTheme(); };   // 단어를 지우거나 화면을 떠나면 원래 테마로
   }, [word]);
-  const eggCode = EGG_RESERVED.some((p) => codeInput.startsWith(p));   // 이스터에그 접두어: 서버에 안 물으니 열기 버튼도 끈다(교차 검토)
-  const eggLine = hit ? "2 MANY HOMES 4 1 KID" : word ? EGG_WORDS[word].line : "";
+  /* 장난 단어(2026-12-13): FUCKU·TLQKF(한/영 키 영어로 친 욕)·HELLO·12345 같은 다섯 자에 짧은 한 줄. 욕이면 칸이 살짝 흔들림. 입력한 말을 다시 쓰지 않음, 서버에 안 물음.
+     한글을 치면(한/영 키가 한글) 안내 한 줄 */
+  const prank = EGG_PRANK[codeInput] || null;
+  const [fromKo, setFromKo] = useState(false);   // 마지막 입력이 한글 자판이었나(영어로 바꿔 넣음)
+  /* 한글 입력기가 글자를 조합하는 동안 칸 값을 바꾸면 조합 중 글자가 겹쳐 들어간다(시 → TTL). 조합 중에는 친 그대로 보여 주고(draft), 한 글자가 확정되면 영어로 바꾼다 */
+  const [draft, setDraft] = useState(null);
+  const composing = useRef(false);
+  const takeCode = (v) => { const ko = HANGUL_RE.test(v); setFromKo(ko); setCodeInput(cleanCodeEgg(ko ? hangulToKeys(v) : v)); };
+  const wrapRef = useRef(null);
+  useEffect(() => {
+    if (!prank || prank[0] !== "s" || !wrapRef.current || !wrapRef.current.animate) return;
+    try { if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch (e) {}
+    wrapRef.current.animate([{ transform: "translateX(0)" }, { transform: "translateX(-7px)" }, { transform: "translateX(6px)" }, { transform: "translateX(-4px)" }, { transform: "translateX(2px)" }, { transform: "translateX(0)" }], { duration: 380, easing: "ease-out" });
+  }, [codeInput]);
+  const eggCode = !!prank || EGG_RESERVED.some((p) => codeInput.startsWith(p));   // 이스터에그·장난 단어: 서버에 안 물으니 열기 버튼도 끈다(교차 검토)
+  const eggLine = word ? EGG_WORDS[word].line : prank ? (fromKo ? prank[2] : prank[1]) : fromKo && codeInput ? "한글 자판으로 친 글자를 영어로 바꿔 넣었어요." : "";
+  const eggKo = !word && !!eggLine;
   return (
     <Shell back="홈으로" backTo={onBack} toast={toast}>
       <h2 style={{ fontSize: 25, fontWeight: 800, margin: "0 0 8px" }}>풀기</h2>
@@ -4337,30 +4409,25 @@ function CodeScreen({ codeInput, setCodeInput, codeErr, busy, onLoad, onBack, to
           <span style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: "0.12em", color: C.accent }}>시험 코드 입력</span>
           <QrIcon size={24} color={C.sub} />
         </div>
+        <div ref={wrapRef} onCompositionStart={() => { composing.current = true; }}
+          onCompositionEnd={(e) => { composing.current = false; setDraft(null); takeCode(e.target.value || ""); }}
+          onBlur={(e) => { if (composing.current) { composing.current = false; setDraft(null); takeCode(e.target.value || ""); } }}>
         <Field
-          value={codeInput}
-          onChange={(v) => setCodeInput(cleanCodeEgg(v))}
-          onEnter={() => codeInput.length === 5 && !eggCode && !busy && onLoad()}
+          value={draft != null ? draft : codeInput}
+          onChange={(v) => { setDraft(composing.current ? v : null); takeCode(v); }}   // 조합 중에도 상태는 바로 갱신(영어도 조합으로 보내는 폰 키보드에서 버튼이 안 켜지던 것, 교차 검토), 칸 표시만 친 그대로
+          onEnter={() => !composing.current && codeInput.length === 5 && !eggCode && !busy && onLoad()}
           placeholder="코드 다섯 자리"
           maxLength={8}
           ariaLabel="공유 코드"
           style={{ fontSize: 30, fontWeight: 800, letterSpacing: "0.32em", textIndent: "0.32em", textAlign: "center", padding: "16px 12px", textTransform: "uppercase", borderRadius: 14 }}
         />
+        </div>
         <div aria-hidden="true" style={{ display: "flex", justifyContent: "center", gap: 10, margin: "12px 0 2px" }}>
           {[0, 1, 2, 3, 4].map((i) => (
             <span key={i} style={{ width: 10, height: 10, borderRadius: 999, background: i < codeInput.length ? C.accent : C.lineSoft, border: `1px solid ${i < codeInput.length ? C.accent : C.line}`, transition: "background .15s" }} />
           ))}
         </div>
-        {egg && (
-          <div style={{ marginTop: 12, display: "flex", justifyContent: "center" }}>
-            <label htmlFor="egg2" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>다음 한 글자</label>
-            <input id="egg2" value={egg2} maxLength={1} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} aria-describedby="egg2r"
-              onChange={(e) => setEgg2(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 1))}
-              onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
-              style={{ width: 60, boxSizing: "border-box", fontFamily: FONT, fontSize: 26, fontWeight: 800, textAlign: "center", textTransform: "uppercase", padding: "10px 0", borderRadius: 12, border: `1px solid ${C.line}`, background: C.field, color: C.ink, outline: "none" }} />
-          </div>
-        )}
-        <p id="egg2r" role="status" lang={word ? EGG_WORDS[word].lang : "en"} style={{ margin: eggLine ? "12px 0 0" : 0, textAlign: "center", fontWeight: 800, letterSpacing: "0.06em", color: C.ink }}>{eggLine}</p>
+        <p id="egg2r" role="status" lang={eggKo ? "ko" : word ? EGG_WORDS[word].lang : "en"} style={{ margin: eggLine ? "12px 0 0" : 0, textAlign: "center", fontWeight: eggKo ? 700 : 800, fontSize: eggKo ? 15 : undefined, lineHeight: 1.5, letterSpacing: eggKo ? 0 : "0.06em", color: eggKo ? C.sub : C.ink }}>{eggLine}</p>
         {wfx === "RUNAWAY" && <div className="em-w-fx em-w-runaway" aria-hidden="true"><div className="em-w-key" /><div className="em-w-title">RUNAWAY</div></div>}
         {wfx === "ANECDOTE" && <div className="em-w-fx em-w-anecdote" aria-hidden="true"><div className="em-w-type">THE ANECDOTE</div></div>}
         {wfx === "RIPPLE" && <div className="em-w-fx em-w-ripple" aria-hidden="true">
@@ -4371,8 +4438,9 @@ function CodeScreen({ codeInput, setCodeInput, codeErr, busy, onLoad, onBack, to
           <div className="em-w-pt">파급효과</div>
         </div>}
         {rings.map((r) => <span key={r.id} className="em-w-tap" aria-hidden="true" style={{ left: r.x, top: r.y }} />)}
-        {(hit || word) && <p style={{ margin: "6px 0 0", textAlign: "center", fontSize: 13, color: C.sub }}>계정 → 화면 색에 {hit ? "2MH41K" : eggThemeById(EGG_WORDS[word].theme).label} 가 생겼어요</p>}
-        {fx && <div className="em-2mh-fx" aria-hidden="true"><div className="em-2mh-house">{EGG_APPLE ? EGG_EMOJI : EGG_IMG.map((u, i) => <img key={i} src={u} alt="" />)}</div></div>}
+        {wfx === "2MH41K" && <div className="em-2mh-fx" aria-hidden="true"><div className="em-2mh-house">{EGG_APPLE ? EGG_EMOJI : EGG_IMG.map((u, i) => <img key={i} src={u} alt="" />)}</div></div>}
+        {word && <p style={{ margin: "6px 0 0", textAlign: "center", fontSize: 13, color: C.sub }}>계정 → 화면 색에 {eggThemeById(EGG_WORDS[word].theme).label} 가 생겼어요</p>}
+        {word && fxDone === word && <p style={{ margin: "10px 0 0", textAlign: "center" }}><a href={EGG_WORDS[word].url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 14, fontWeight: 700, color: C.accent }}>Spotify 에서 듣기 ↗</a></p>}
         {codeErr && <p role="alert" style={{ color: C.bad, fontSize: 14, margin: "12px 0 0", lineHeight: 1.5 }}>{codeErr}</p>}
         <div style={{ marginTop: 14 }}>
           <Btn onClick={onLoad} disabled={busy || eggCode || codeInput.length !== 5}>
@@ -7079,7 +7147,7 @@ function ExamMaker() {
   const loadByCode = async (codeArg) => {
     const code = cleanCode(codeArg || codeInput);
     if (code.length !== 5) return;
-    if (EGG_RESERVED.some((p) => code.startsWith(p))) return;   // 이스터에그 ②③: 화면 장식이라 서버에 묻지 않는다(서버도 이 접두어 코드는 발급하지 않음)
+    if (EGG_PRANK[code] || EGG_RESERVED.some((p) => code.startsWith(p))) return;   // 이스터에그 ②③·장난 단어: 화면 장식이라 서버에 묻지 않는다(서버도 이 접두어 코드는 발급하지 않음)
     setBusy(true);
     setCodeErr("");
     const r = await remote().getQuiz(code);
