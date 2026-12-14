@@ -466,8 +466,22 @@ ${EGG_PAINT.map(([id, hero, subj, fill, a, b]) => `:root[data-theme="${id}"] .em
 .em-row:focus-visible{outline:2px solid ${C.accent};outline-offset:2px;}
 .em-row:hover{border-color:${C.accent};}
 .em-stat:hover{transform:translateY(-1px);}
-.em-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 18px;}
-@media (min-width:600px){.em-stats{grid-template-columns:repeat(4,1fr);}}
+.em-stats{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0 0 18px;}
+.em-hstat{display:flex;align-items:center;gap:16px;width:100%;text-align:left;border:1px solid ${C.line};border-radius:20px;padding:18px 20px;cursor:pointer;font-family:${FONT};box-shadow:${C.shadow};color:${C.ink};}
+.em-hstat > span:first-child > span{display:block;}
+.em-hstat .em-hstat-chip{display:inline-block !important;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid ${C.line};}
+.em-hstat-val{font-size:40px;font-weight:800;letter-spacing:-0.03em;line-height:1.05;color:${C.ink};}
+.em-clamp2{display:-webkit-box !important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;}
+.em-ring{position:relative;flex:0 0 auto;width:84px;height:84px;display:inline-flex;align-items:center;justify-content:center;}
+.em-ring-num{position:relative;font-size:19px;font-weight:800;color:${C.ink};letter-spacing:-0.02em;}
+.em-ring-ico{width:42px;height:42px;display:inline-flex;}
+.em-mini-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+.em-mstat{display:block;width:100%;min-width:0;text-align:left;background:${C.card};border:1px solid ${C.line};border-radius:16px;padding:12px 14px;cursor:pointer;font-family:${FONT};box-shadow:${C.shadow};}
+.em-mstat-val{display:block;font-size:22px;font-weight:800;letter-spacing:-0.02em;line-height:1.2;margin:4px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+@media (min-width:1200px){.em-stats{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);} .em-mini-row{grid-template-columns:minmax(0,1fr);} .em-hstat{height:100%;align-items:center;padding:22px 24px;} .em-ring{width:112px;height:112px;} .em-ring-num{font-size:25px;} .em-ring-ico{width:52px;height:52px;} .em-hstat-val{font-size:46px;}}   /* 넓은 PC: 주인공 왼쪽, 작은 카드 셋은 오른쪽에 세로로(1024~1199 는 홈 본문이 400px 남짓이라 폰처럼 위아래) */
+.em-hstat:disabled{cursor:default;}
+:root[data-theme="justhis"] .em-hstat-chip{color:#12163F !important;}   /* 밝은 분홍 칩 위 연두·주황 글씨 대비 부족 */
+@media (max-width:420px){.em-hstat{padding:16px;gap:12px;} .em-hstat-val{font-size:34px;} .em-mini-row{gap:8px;} .em-mstat{padding:10px 11px;border-radius:14px;} .em-mstat-val{font-size:19px;}}
 .em-nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;border-top:1px solid ${C.line};background:${C.bg};backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);z-index:50;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-sizing:border-box;}
 .em-nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:none;font-family:inherit;font-size:11.5px;font-weight:600;color:${C.sub};padding:6px 2px;border-radius:12px;cursor:pointer;min-height:48px;transition:background .15s,color .15s;}
 .em-nav-item[aria-current="page"]{color:${C.accent};}
@@ -2237,22 +2251,112 @@ function useHomeData(user, mode) {
   }, [user && user.id, mode, tick]);
   return [d, () => setTick((t) => t + 1)];
 }
+/* 홈 요약(2026-12-13 B안): 큰 주인공 카드 하나 + 작은 카드 셋. 주인공은 들어올 때 상황으로 한 번 고른다(저절로 돌지 않음).
+   ① 아직 안 열어 본 새 분석 리포트(7일 안)와 24시간 안에 푼 시험 중 더 최근 것
+   ② 밀린 시험(마감 지났는데 아직 풀 수 있는 것 1개+) → 완료율. 마감 안 지난 남은 시험은 위 파란 띠(HomeHero)·'풀어야 할 시험' 목록이 맡는다
+   ③ 그 외 최근 점수(응시 기록이 없고 배정만 있으면 완료율)
+   리포트는 카드를 눌러 열면 '본 것'(기기 localStorage)이 되어 다음부터 주인공에서 빠진다. 확인 질문 칸이 떠 있으면 리포트 칸은 원래처럼 숨는다 */
+const REP_SEEN = (uid) => "exam-maker:repSeen:" + uid;
+const repSeenAt = (uid) => { try { return Number(localStorage.getItem(REP_SEEN(uid))) || 0; } catch (e) { return 0; } };
+function homeHeroKind(d, qOn, now) {
+  const rep = !qOn && d.repOn && d.rep && d.rep.updatedAt > repSeenAt(d.uid) && now - d.rep.updatedAt < 7 * 86400000 ? d.rep.updatedAt : 0;
+  const ex = d.latest && d.latest.at && now - d.latest.at < 86400000 ? d.latest.at : 0;
+  if (rep || ex) return rep > ex ? "rep" : "score";
+  const open = (d.assigns || []).filter((a) => !a.done && (!a.openAt || now >= a.openAt) && !(a.closeAt && now > a.closeAt));
+  if (open.some((a) => a.dueAt && now > a.dueAt)) return "asg";
+  return d.latest || !open.length ? "score" : "asg";
+}
+const TONE_COL = { accent: C.accent, good: C.good, warn: C.warn, bad: C.bad };
+const TONE_SOFT = { accent: C.accentSoft, good: C.goodSoft, warn: C.warnSoft, bad: C.badSoft };
+/* 둘레 막대 고리. 크기는 CSS(.em-ring: 폰 84px·PC 112px) */
+function StatRing({ pct, tone, icon }) {
+  const r = 34, c = 2 * Math.PI * r, p = Math.max(0, Math.min(100, pct || 0));
+  return (
+    <span aria-hidden="true" className="em-ring">
+      <svg viewBox="0 0 80 80" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", transform: "rotate(-90deg)" }}>
+        <circle cx="40" cy="40" r={r} fill="none" strokeWidth="7" style={{ stroke: C.lineSoft }} />
+        {!icon && <circle cx="40" cy="40" r={r} fill="none" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - p / 100)} style={{ stroke: TONE_COL[tone] || C.accent, transition: "stroke-dashoffset .6s ease" }} />}
+      </svg>
+      {icon
+        ? <span className="em-ring-ico" style={{ color: TONE_COL[tone] || C.accent }}><NavIcon name={icon} /></span>
+        : <span className="em-ring-num">{p}%</span>}
+    </span>
+  );
+}
+/* 날짜를 짧게: 오늘·어제·N일 전(7일 안), 그 뒤는 12/4 */
+const shortDay = (t, now) => {
+  const a = new Date(t); a.setHours(0, 0, 0, 0); const b = new Date(now); b.setHours(0, 0, 0, 0);
+  const n = Math.round((b - a) / 86400000);
+  return n <= 0 ? "오늘" : n === 1 ? "어제" : n < 7 ? `${n}일 전` : `${new Date(t).getMonth() + 1}/${new Date(t).getDate()}`;
+};
+function HeroStat({ chip, value, unit, title, sub, pct, tone = "accent", icon, onClick, busy }) {
+  return (
+    <button className="em-btn em-row em-stat em-hstat" onClick={onClick} disabled={busy} aria-label={`${chip} ${value}${unit ? " " + unit : ""}. ${title || ""} ${sub || ""}`}
+      style={{ background: `linear-gradient(135deg, ${TONE_SOFT[tone] || C.accentSoft}, ${C.card} 70%)` }}>
+      <span style={{ minWidth: 0, flex: 1 }}>
+        <span className="em-hstat-chip" style={{ color: TONE_COL[tone] || C.accent, background: C.card }}>{chip}</span>
+        <span style={{ display: "flex", alignItems: "baseline", gap: 6, margin: "8px 0 4px" }}>
+          <span className="em-hstat-val">{value}</span>{unit && <span style={{ fontSize: 15, fontWeight: 700, color: C.sub }}>{unit}</span>}
+        </span>
+        {title && <span className="em-clamp2" style={{ fontSize: 15, fontWeight: 600, color: C.inkMid, lineHeight: 1.45 }}>{title}</span>}
+        {sub && <span style={{ display: "block", fontSize: 13, color: C.sub, marginTop: 6 }}>{sub}</span>}
+      </span>
+      {!busy && <StatRing pct={pct} tone={tone} icon={icon} />}
+    </button>
+  );
+}
+function MiniStat({ label, value, sub, pct, tone = "accent", onClick }) {
+  return (
+    <button className="em-btn em-row em-stat em-mstat" onClick={onClick} disabled={!onClick} aria-label={`${label} ${value}${sub ? ", " + sub : ""}`}
+      style={{ background: C.card }}>   {/* 배경을 인라인으로: THISISJUSTHIS 테마가 [style*=var(--em-card)] 로 밝은 카드 글씨를 남색으로 바꾼다 */}
+      <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: C.sub, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
+      <span className="em-mstat-val" style={{ color: tone === "warn" ? C.warn : C.ink }}>{value}</span>
+      <span style={{ display: "block", fontSize: 12, color: C.sub, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minHeight: 17 }}>{sub || ""}</span>
+      <span aria-hidden="true" style={{ display: "block", height: 4, background: C.lineSoft, borderRadius: 999, overflow: "hidden", marginTop: 8 }}>
+        <span style={{ display: "block", width: `${pct == null ? 0 : pct}%`, height: "100%", background: TONE_COL[tone] || C.accent, transition: "width .6s ease" }} />
+      </span>
+    </button>
+  );
+}
 function HomeStats({ d, onMyResults, onStudy, onAssign, onRefresh }) {
   const L = d === null;
-  const latest = d && d.latest;
+  if (L) return (
+    <div className="em-stats" aria-busy="true">
+      <HeroStat busy chip="불러오는 중" value="…" />   {/* 로딩 중 카드는 disabled(눌러도 반응 없는 버튼이 탭 이동에 잡히지 않게) */}
+      <div className="em-mini-row">{["최근 점수", "평균 정답률", "완료율"].map((k) => <MiniStat key={k} label={k} value="…" />)}</div>
+    </div>
+  );
+  const now = Date.now();
+  const latest = d.latest;
   const pctOf = (r) => (r && r.total ? Math.round((r.score / r.total) * 100) : 0);
-  const repNew = d && d.rep && Date.now() - d.rep.updatedAt < 7 * 86400000;
-  const asgPct = d && d.asgTotal ? Math.round((d.asgDone / d.asgTotal) * 100) : 0;
+  const sp = latest ? pctOf(latest) : null;
+  const scoreTone = latest ? (sp < 60 ? "bad" : sp >= 85 ? "good" : "accent") : "accent";
+  const asgPct = d.asgTotal ? Math.round((d.asgDone / d.asgTotal) * 100) : 0;
+  const open = (d.assigns || []).filter((a) => !a.done && (!a.openAt || now >= a.openAt) && !(a.closeAt && now > a.closeAt));
+  const late = open.filter((a) => a.dueAt && now > a.dueAt).length;
+  const qOn = !!(d.shOn && (d.pending || d.processing || d.shErr));   // 확인 질문 0개·처리 중 0개면 그 칸은 숨기고 분석 리포트 칸(시험지UI 5-1)
+  const repNew = d.rep && d.rep.updatedAt > repSeenAt(d.uid) && now - d.rep.updatedAt < 7 * 86400000;
+  const openRep = () => { if (d.rep) { try { localStorage.setItem(REP_SEEN(d.uid), String(d.rep.updatedAt)); } catch (e) {} } onMyResults(); };
+  const repHead = d.rep && d.rep.summary ? (typeof d.rep.summary === "string" ? d.rep.summary : d.rep.summary.headline) : "";   // 리포트 요약은 {headline, weak, …}
+  const repSummary = typeof repHead === "string" ? repHead.replace(/\s+/g, " ").trim() : "";
+  const hero = homeHeroKind(d, qOn, now);
+  const fresh = latest && latest.at && now - latest.at < 86400000;
+  const heroEl = hero === "rep"
+    ? <HeroStat chip="새 분석 리포트" value={shortDay(d.rep.updatedAt, now)} unit="도착" title={repSummary || `기록 ${d.rep.basis}회로 만든 리포트가 도착했어요`} sub={`기록 ${d.rep.basis}회 기준 · 눌러서 보기`} icon="chart" onClick={openRep} />
+    : hero === "asg"
+      ? <HeroStat chip={late ? "밀린 시험" : "풀어야 할 시험"} value={`${d.asgDone}/${d.asgTotal}`} unit="완료" title={late ? `마감 지난 시험 ${late}개가 남았어요` : `풀 수 있는 시험 ${open.length}개가 남았어요`} sub={late ? "아직 풀 수 있어요 · 눌러서 목록 보기" : "눌러서 목록 보기"} pct={asgPct} tone={late ? "warn" : "accent"} onClick={onAssign} />
+      : <HeroStat chip={fresh ? "방금 푼 시험" : "최근 점수"} tone={scoreTone} value={latest ? `${latest.score}/${latest.total}` : "—"} title={latest ? latest.title || latest.code : "아직 응시 기록이 없어요"} sub={latest ? `${shortDay(latest.at, now)} · 눌러서 결과 보기` : "코드로 시험을 풀면 여기에 점수가 나와요"} pct={sp || 0} onClick={onMyResults} />;
+  const minis = [];
+  if (hero !== "score") minis.push(<MiniStat key="s" label="최근 점수" value={latest ? `${latest.score}/${latest.total}` : "—"} sub={latest ? latest.title || latest.code : "응시 기록 없음"} pct={sp} tone={scoreTone === "bad" ? "bad" : "accent"} onClick={onMyResults} />);
+  minis.push(<MiniStat key="a" label="평균 정답률" value={d.avg == null ? "—" : `${d.avg}%`} sub={`${d.count}회 응시`} pct={d.avg} tone="good" onClick={onMyResults} />);
+  if (hero !== "asg") minis.push(<MiniStat key="c" label="완료율" value={d.asgTotal ? `${asgPct}%` : "—"} sub={d.asgTotal ? `${d.asgDone}/${d.asgTotal} 완료` : "배정 없음"} pct={asgPct} tone={late ? "warn" : "accent"} onClick={onAssign} />);
+  if (qOn) minis.push(<MiniStat key="q" label="확인 질문" value={`${d.pending || 0}개`} sub={d.shErr ? "불러오지 못함" : d.processing ? `처리 중 ${d.processing}개` : d.pending ? "답을 기다려요" : "기다리는 질문 없음"} pct={d.pending ? 100 : 0} tone={d.pending ? "warn" : "accent"} onClick={onStudy} />);
+  else if (hero !== "rep") minis.push(<MiniStat key="r" label="분석 리포트" value={!d.repOn ? "—" : d.rep ? (repNew ? "새 리포트" : shortDay(d.rep.updatedAt, now)) : "없음"} sub={!d.repOn ? "권한 없음" : d.rep ? `기록 ${d.rep.basis}회 기준` : "리포트 화면에서 요청"} pct={d.rep ? 100 : 0} onClick={openRep} />);
   return (
-    <div className="em-stats" aria-busy={L}>
-      <StatCard label="최근 점수" value={L ? "…" : latest ? `${latest.score}/${latest.total}` : "—"} sub={L ? "불러오는 중" : latest ? latest.title || latest.code : "아직 응시 기록이 없음"} pct={latest ? pctOf(latest) : null} tone={latest && pctOf(latest) < 60 ? "bad" : "accent"} onClick={onMyResults} />
-      <StatCard label="평균 정답률" value={L ? "…" : d.avg == null ? "—" : `${d.avg}%`} sub={L ? "" : `${d.count}회 응시`} pct={d && d.avg} tone="good" onClick={onMyResults} />
-      <StatCard label="완료율" value={L ? "…" : d.asgTotal ? `${asgPct}%` : "—"} sub={L ? "" : d.asgTotal ? `배정 ${d.asgTotal}개 중 ${d.asgDone}개 완료` : "배정된 시험 없음"} pct={asgPct} tone="accent" onClick={onAssign} />
-      {/* 네 번째 칸: 오답노트를 쓰면 확인 질문(답할 게 있을 때만 경고색), 아니면 분석 리포트 */}
-      {L || (d.shOn && (d.pending || d.processing || d.shErr))   /* 확인 질문 0개·처리 중 0개면 그 칸은 숨기고 분석 리포트 칸(시험지UI 5-1) */
-        ? <StatCard label="확인 질문" value={L ? "…" : `${d.pending || 0}개`} sub={L ? "" : d.shErr ? "목록을 불러오지 못함" : d.processing ? `처리 중 ${d.processing}개` : d.pending ? "답을 기다리는 질문" : "기다리는 질문 없음"} pct={d && d.pending ? 100 : 0} tone={d && d.pending ? "warn" : "accent"} onClick={onStudy} />
-        : <StatCard label="분석 리포트" value={!d.repOn ? "—" : d.rep ? (repNew ? "새 리포트" : fmtDate(d.rep.updatedAt)) : "없음"} sub={!d.repOn ? "리포트 권한 없음" : d.rep ? `기록 ${d.rep.basis}회 기준` : "분석 리포트에서 요청"} pct={d.rep ? 100 : 0} tone="accent" onClick={onMyResults} />}
-      {d && d.err && <p style={{ gridColumn: "1 / -1", fontSize: 13.5, color: C.bad, margin: 0, display: "flex", alignItems: "center", gap: 4 }}>기록을 불러오지 못했습니다. {onRefresh && <TextBtn onClick={onRefresh} style={{ fontSize: 13.5 }}>다시 시도</TextBtn>}</p>}
+    <div className="em-stats">
+      {heroEl}
+      <div className="em-mini-row">{minis.slice(0, 3)}</div>
+      {d.err && <p style={{ gridColumn: "1 / -1", fontSize: 13.5, color: C.bad, margin: 0, display: "flex", alignItems: "center", gap: 4 }}>기록을 불러오지 못했습니다. {onRefresh && <TextBtn onClick={onRefresh} style={{ fontSize: 13.5 }}>다시 시도</TextBtn>}</p>}
     </div>
   );
 }
@@ -6739,6 +6843,7 @@ function MyResultsScreen({ user, onBack, toast, flash, onPractice, onMakeNote, o
     setBusy(false);
     if (!r.ok) return flash(r.error === "no_report" ? (sf.sub ? `아직 ${sf.sub} 리포트가 없습니다. '${sf.sub} 리포트 만들기'를 눌러 주세요.` : "아직 리포트가 없습니다. '리포트 새로 만들기'를 누르면 보통 10분 안에 만들어집니다.") : errMsg(r));
     setReport(r.html);
+    if (!sf.sub && detail && detail.report) { try { localStorage.setItem(REP_SEEN(user.id), String(detail.report.updatedAt)); } catch (e) {} }   // 전체 리포트를 열면 홈 '새 분석 리포트' 주인공에서 빠진다
   };
   const request = async () => { const r = await remote().reportRequest("", sf.sub); if (r.ok) load(); flash(r.ok ? `요청했습니다. 보통 10분 안에 ${sf.sub ? sf.sub + " 리포트가 " : ""}만들어집니다.` : errMsg(r)); };
   if (report !== null)
