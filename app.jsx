@@ -3765,7 +3765,8 @@ async function zipTexts(file, re, pTag, tTag) {
 async function readPdf(file, maxImages) {
   const lib = await loadLib(LIB_PDF, "pdfjsLib", true);
   lib.GlobalWorkerOptions.workerSrc = LIB_PDF_WORKER;
-  const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;   // 글꼴 경로를 eval 로 만들지 않음(CVE-2024-4367: 조작된 PDF 로 이 출처에서 스크립트 실행 → 로그인 토큰 탈취, 12-11)
+  // 글꼴을 안 넣은 한글 PDF 는 cMap·기본 글꼴이 있어야 글자를 뽑고 그림(없으면 빈 값·빈 쪽, 2026-12-15 재현). 일꾼 안에서 받으므로 절대 주소
+  const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, cMapUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/cmaps/", cMapPacked: true, standardFontDataUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/standard_fonts/" }).promise;   // 글꼴 경로를 eval 로 만들지 않음(CVE-2024-4367: 조작된 PDF 로 이 출처에서 스크립트 실행 → 로그인 토큰 탈취, 12-11)
   try {
     const n = Math.min(doc.numPages, PDF_MAX_PAGES), texts = [], images = [];
     for (let i = 1; i <= n; i++) {
