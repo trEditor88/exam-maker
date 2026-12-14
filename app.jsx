@@ -199,6 +199,7 @@ const THEME_MORNING = { ...THEME_RIPPLE, bg: "#F6F1E6", card: "#FFFDF8", field: 
 const THEME_BLACKNUT = { ...THEME_ANECDOTE, bg: "#111111", card: "#1A1A1A", field: "#222222", ink: "#CFCCC8", inkMid: "#B6B3AF", sub: "#8C8985", line: "#2F2F2F", lineSoft: "#222222", accent: "#B3B0AC", accentSoft: "#2A2A2A", onAccent: "#141414" };   // + "흰색도 회색빛, 전체적으로 칙칙"   // 흑백 사진. 사용자 "노 레드 온리 블랙"(2026-12-13): 테마엔 빨강 없음(효과의 CENSORED 도장만 빨강)
 const THEME_KARMA = { ...THEME_ANECDOTE, bg: "#050506", card: "#111114", field: "#19191D", ink: "#F2F4F7", inkMid: "#D3D7DD", sub: "#9EA4AD", line: "#2E3036", lineSoft: "#1C1D21", accent: "#D7DCE3", accentSoft: "#2A2C31", onAccent: "#0A0B0D" };   // KC3: 검정 위 크롬 은색
 const THEME_GWIRO = { ...THEME_RIPPLE, bg: "#EEE5D3", card: "#FBF6EC", field: "#F6EFE1", ink: "#1E1A16", inkMid: "#3B342C", sub: "#6A5F52", line: "#D6C9B1", lineSoft: "#E7DDCA", accent: "#8A4F1E", accentSoft: "#F2E2CC", onAccent: "#FFFFFF" };   // Back To The Soul Flight: 골판지 CD·흑백 꽃무늬
+const THEME_BANGHAK = { ...THEME_ANECDOTE, bg: "#0B1020", card: "#141B30", field: "#1B2339", ink: "#E9EDF7", inkMid: "#CCD3E3", sub: "#959FB8", line: "#2B3554", lineSoft: "#1C2440", accent: "#9DBBFF", accentSoft: "#1F2B4D", onAccent: "#0B1020" };   // 시험 끝난 날 이스터에그(2026-12-14): 새벽 남색, 아래 가장자리에 해 뜨기 전 보랏빛
 const EGG_THEMES = [
   { id: "2mh41k", label: "2MH41K", key: "egg2mh", bg: "#060A06", vars: THEME_2MH },
   { id: "runaway", label: "RUNAWAY", key: "egg:runaway", bg: "#0A0808", vars: THEME_RUNAWAY },
@@ -211,6 +212,7 @@ const EGG_THEMES = [
   { id: "blacknut", label: "BLACKNUT", key: "egg:blacknut", bg: "#111111", vars: THEME_BLACKNUT },
   { id: "karma", label: "KARMA COLLECTOR", key: "egg:karma", bg: "#050506", vars: THEME_KARMA },
   { id: "gwiro", label: "귀로", key: "egg:gwiro", bg: "#EEE5D3", vars: THEME_GWIRO, light: true },
+  { id: "banghak", label: "방학", key: "egg:banghak", bg: "#0B1020", vars: THEME_BANGHAK },
 ];
 // 두 번째 묶음 테마의 큰 띠·과목 칩·로고 색: [id, 큰 띠, 과목 칩, 로고 채움, 그라데이션 밝은 쪽, 어두운 쪽]
 const EGG_PAINT = [
@@ -221,6 +223,7 @@ const EGG_PAINT = [
   ["blacknut", "linear-gradient(120deg,#2E2E2E,#141414 70%)", "linear-gradient(120deg,#3A3A3A,#161616)", "#2A2A2A", "#B3B0AC", "#161616"],
   ["karma", "linear-gradient(160deg,#3A3E44,#0C0D0F 50%,#5A6068)", "linear-gradient(160deg,#6A7078,#16181B 55%,#8A9098)", "#5A6068", "#E3E7EB", "#202226"],
   ["gwiro", "linear-gradient(120deg,#B88A55,#5A3A1E)", "linear-gradient(120deg,#A0723F,#3A2614)", "#8A4F1E", "#C9A574", "#3A2614"],
+  ["banghak", "linear-gradient(165deg,#1E2C5C,#0E1530 55%,#3B2F63)", "linear-gradient(120deg,#3A5BB0,#1A2550)", "#3A5BB0", "#9DBBFF", "#1A2550"],
 ];
 const eggThemeById = (id) => EGG_THEMES.find((t) => t.id === id) || null;
 const eggThemeOpenId = (id) => { const t = eggThemeById(id); try { return !!t && localStorage.getItem(LS_PREFIX + t.key) === "1"; } catch (e) { return false; } };
@@ -332,6 +335,17 @@ ${EGG_PAINT.map(([id, hero, subj, fill, a, b]) => `:root[data-theme="${id}"] .em
 :root[data-theme="fein"] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(80% 45% at 50% -6%,rgba(160,0,16,.38),rgba(160,0,16,0) 70%),radial-gradient(ellipse at center,rgba(0,0,0,0) 50%,rgba(0,0,0,.55));animation:emFeinLoop 3.2s ease-in-out infinite;}
 @keyframes emFeinLoop{0%,100%{opacity:.7}50%{opacity:1}}
 @media (prefers-reduced-motion: reduce){:root[data-theme="fein"] body::before{animation:none}}
+:root[data-theme="banghak"] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(90% 40% at 50% 108%,rgba(150,110,200,.30),rgba(150,110,200,0) 70%),radial-gradient(1px 1px at 18% 22%,rgba(255,255,255,.5),transparent),radial-gradient(1px 1px at 72% 14%,rgba(255,255,255,.4),transparent),radial-gradient(1.5px 1.5px at 86% 34%,rgba(255,255,255,.35),transparent),radial-gradient(1px 1px at 38% 9%,rgba(255,255,255,.35),transparent);}
+/* 시험 끝난 날 카드(05_home ExamOver): 기본값이 끝난 모습 → 움직임 줄이기(아래 animation:none)면 바로 끝 화면, 동그라미는 안 보임 */
+.em-over{position:relative;overflow:hidden;}
+.em-over-chip{display:inline-block;text-decoration:line-through;opacity:.55;animation:emOverFlip .5s ease both;}
+@keyframes emOverFlip{0%{transform:rotateX(0);text-decoration:none;opacity:1}49%{text-decoration:none}50%{transform:rotateX(90deg);text-decoration:line-through;opacity:1}100%{transform:rotateX(0);opacity:.55}}
+.em-over-stamp{position:absolute;right:16px;top:12px;z-index:1;pointer-events:none;transform:rotate(-12deg);border:3px solid ${C.bad};color:${C.bad};border-radius:8px;padding:1px 10px 1px 14px;font-weight:900;font-size:22px;letter-spacing:.3em;line-height:1.3;animation:emOverThud .35s cubic-bezier(.3,1.6,.6,1) both;}
+@keyframes emOverThud{from{transform:rotate(-12deg) scale(3);opacity:0}to{transform:rotate(-12deg) scale(1);opacity:1}}
+.em-over-dot{position:absolute;top:-16px;z-index:2;pointer-events:none;width:10px;height:14px;border-radius:50%;background:${C.ink};opacity:0;animation:emOverFall 1.9s linear both;}
+@keyframes emOverFall{0%{transform:translateY(0);opacity:.85}85%{opacity:.85}100%{transform:translateY(300px);opacity:0}}
+.em-over-msg{animation:emOverIn .5s ease both;}
+@keyframes emOverIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 :root[data-theme="justhis"] body::after{content:"9:00";position:fixed;right:4vmin;bottom:3vh;z-index:-1;pointer-events:none;font:800 18vmin/1 ui-monospace,"Courier New",monospace;color:#FF3A2F;opacity:.1;}
 :root[data-theme="justhis"] [style*="var(--em-card)"],:root[data-theme="justhis"] [style*="var(--em-field)"]{--em-ink:#12163F;--em-inkMid:#1D2350;--em-sub:#5C3B4A;}   /* 밝은 카드 안 글씨만 남색 */
 :root[data-theme="irony"] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(30% 12% at 18% 22%,rgba(255,255,255,.9),rgba(255,255,255,0) 70%),radial-gradient(36% 14% at 78% 46%,rgba(255,255,255,.85),rgba(255,255,255,0) 70%),radial-gradient(28% 10% at 30% 78%,rgba(255,255,255,.8),rgba(255,255,255,0) 70%);}
@@ -1690,7 +1704,7 @@ async function scanHandoffTake(userId) {   // userId: 지금 로그인한 계정
     const files = v.files.filter((f) => f && f.blob instanceof Blob && /^image\//.test(f.blob.type)).slice(0, 30)
       .map((f, i) => new File([f.blob], String(f.name || `스캔_${i + 1}.jpg`).replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, "_").slice(0, 80), { type: f.blob.type }));
     const text = typeof v.text === "string" ? v.text.slice(0, 20000) : "";
-    return files.length || text ? { files, text } : null;
+    return files.length || text ? { files, text, copy: v.copy === true && files.length > 0 } : null;   // copy: 스캐너 '문제 그대로 옮기기'(2026-12-14)
   } catch (e) { return null; }
 }
 const RESTORE_SCREENS = ["list", "study", "myresults", "code"];   // 새로고침해도 그대로 여는 화면(따로 불러올 상태가 없는 것)
@@ -1771,6 +1785,36 @@ function buildRun(src, code, onlyIds, fixed) {
   };
 }
 
+
+/* 오답만 다시 풀기(2026-12-14): 다시 풀어서 맞힌 문항은 이 기기에 '맞힘 시각'으로 적어 두고, 그보다 나중에 다시 틀린 기록이 없으면 오답 모음에서 뺀다.
+   키 "시험지코드:문항id" → 맞힌 시각(ms). 계정별 localStorage, 최근 1500개만. 사용자 값이 키라 Map 으로만 읽고 쓴다 */
+const WRONG_OK = (uid) => "exam-maker:wrongOk:" + uid;
+function wrongOkMap(uid) {
+  try { const o = JSON.parse(localStorage.getItem(WRONG_OK(uid)) || "{}"); return new Map(o && typeof o === "object" && !Array.isArray(o) ? Object.entries(o).filter(([, t]) => typeof t === "number") : []); } catch (e) { return new Map(); }
+}
+function wrongOkAdd(uid, keys) {
+  if (!uid || !keys.length) return;
+  const m = wrongOkMap(uid), now = Date.now();
+  keys.forEach((k) => { m.delete(String(k)); m.set(String(k), now); });
+  try { localStorage.setItem(WRONG_OK(uid), JSON.stringify(Object.fromEntries([...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 1500)))); } catch (e) {}
+}
+/* 기록(최신 먼저) → 시험지마다 문항 기록이 있는 마지막 응시에서 틀린 문항(채점 대기 제외). done = 그 뒤 다시 풀어 맞혀서 뺀 수. all 이면 맞힌 것도 넣는다.
+   subj = 과목 계열(수학·영어…, 분석 리포트 과목 칸과 같은 묶음).
+   "코드:*" = 그 시험지를 열 수 없었던 시각(마감·휴지통·삭제·정답 뺀 시험지, wrongBank 가 적음) → 그 뒤 다시 푼 기록이 없으면 통째로 뺀다 */
+function wrongPool(items, quizzes, uid, all) {
+  const ok = wrongOkMap(uid), seen = new Set(), groups = [];
+  (items || []).forEach((it) => {
+    if (!it || !Array.isArray(it.detail) || seen.has(String(it.code))) return;
+    seen.add(String(it.code));
+    const at = Number(it.at) || 0, ids = [];
+    if ((ok.get(it.code + ":*") || 0) > at) return;
+    let done = 0;
+    it.detail.forEach((d) => { if (!d || d.ok || d.p) return; const id = String(d.q); if (!all && (ok.get(it.code + ":" + id) || 0) > at) done++; else ids.push(id); });
+    if (ids.length || done) groups.push({ code: String(it.code), at, subj: subjFamily((ownGet(quizzes, it.code) || {}).subject), ids, done });
+  });
+  return groups;
+}
+const WRONG_MAX_EX = 20;   // 한 번에 가져올 시험지 수(홈 카드 숫자도 같은 상한으로 센다)
 /* ── 공용 UI ─────────────────────────────────── */
 function Btn({ children, onClick, kind = "primary", disabled, style, ariaLabel }) {
   const base = {
@@ -2243,6 +2287,7 @@ function useHomeData(user, mode) {
         shOn, repOn: user.role === "admin" || !!user.repOn, pending: ws ? ws.reduce((s, w) => s + (w.pending || 0), 0) : 0, shErr: sh && !sh.ok ? sh.error : null,
         processing: ws ? ws.filter((w) => w.status !== "done" && w.status !== "needs_confirm").length : 0,
         rep: res.ok ? res.report : null,
+        items, quizzes: rv ? rv.quizzes : null,   // 오답만 다시 풀기(WrongDrill): 뺀 기록도 넣는다(리포트에서 뺀 것과 복습은 따로)
         assigns: mine, asgTotal: mine.length, asgDone: mine.filter((a) => a.done).length,
       };
       setD(homeCache);
@@ -2713,8 +2758,222 @@ function CleanupNotice({ soon, onList }) {
   );
 }
 
+/* 홈: 시험 D-day 띠(2026-12-14). 시험 일정(날짜·과목·범위)은 이 기기에만 저장(계정별 localStorage — 서버에 일정 칸이 없어 다른 기기와는 안 맞춰짐).
+   지난 날은 빼고 과목별 D-day 칩, 가장 가까운 다음 시험 날(오늘 시험이 끝난 뒤 볼 것 = 내일 이후 첫 날, 없으면 오늘)의 과목·범위를 '오늘 볼 범위'로.
+   그 과목에 틀린 문제가 남아 있으면 '오답 N' 으로 바로 오답만 다시 풀기. 일정이 없으면 넣기 한 줄(숨기면 30일 동안 안 보임), 시험이 다 지나면 띠는 사라진다 */
+const EXAM_DAYS = (uid) => "exam-maker:examDays:" + uid;
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+/* 진짜 있는 날짜만(2026-13-45·연도 0026 같은 값은 빼기: 날짜 칸에 연도를 두 자리만 치면 0026 이 들어옴) */
+const okYmd = (v) => { const t = String(v || ""); if (!YMD_RE.test(t)) return false; const [y, m, d] = t.split("-").map(Number); if (y < 2000 || y > 2100) return false; const x = new Date(y, m - 1, d); return x.getFullYear() === y && x.getMonth() === m - 1 && x.getDate() === d; };
+function examDaysGet(uid) {
+  try {
+    const o = JSON.parse(localStorage.getItem(EXAM_DAYS(uid)) || "null");
+    const rows = Array.isArray(o && o.rows) ? o.rows.filter((r) => r && okYmd(r.d)).map((r) => ({ d: String(r.d), s: String(r.s || "").slice(0, 20), r: String(r.r || "").slice(0, 120) })).slice(0, 30) : [];
+    return { rows, hideAt: Number(o && o.hideAt) || 0 };
+  } catch (e) { return { rows: [], hideAt: 0 }; }
+}
+function examDaysSet(uid, v) { try { localStorage.setItem(EXAM_DAYS(uid), JSON.stringify(v)); } catch (e) {} }
+const ymdOf = (t) => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+const daysTo = (ymd, now) => { const [y, m, d] = ymd.split("-").map(Number); const b = new Date(now); b.setHours(0, 0, 0, 0); return Math.round((new Date(y, m - 1, d) - b) / 86400000); };
+const dLabel = (n) => (n === 0 ? "D-day" : `D-${n}`);
+const mdOf = (ymd) => { const [, m, d] = ymd.split("-").map(Number); return `${m}/${d}`; };
+const WEEK_KO = "일월화수목금토";
+const wdOf = (ymd) => { const [y, m, d] = ymd.split("-").map(Number); return WEEK_KO[new Date(y, m - 1, d).getDay()]; };
+
+function ExamDays({ d, user, onWrong }) {
+  const uidK = (user && user.id) || "";
+  const [v, setV] = useState(() => examDaysGet(uidK));
+  const [edit, setEdit] = useState(false);
+  const [overNow, setOverNow] = useState("");   // 시험 끝 카드를 이번에 띄운 마지막 시험 날짜(본 기록은 띄우자마자 남기므로 화면에 있는 동안은 이 값으로 유지)
+  useEffect(() => { setV(examDaysGet(uidK)); }, [uidK]);
+  const save = (nv) => { examDaysSet(uidK, nv); setV(nv); };
+  const pool = useMemo(() => (d && d.items && onWrong ? wrongPool(d.items, d.quizzes, d.uid) : []), [d, onWrong]);
+  const now = Date.now();
+  const up = v.rows.map((r) => ({ ...r, n: daysTo(r.d, now) })).filter((r) => r.n >= 0).sort((a, b) => a.n - b.n || a.s.localeCompare(b.s));
+  const editor = edit && <ExamDaysEditor rows={v.rows} user={user} onClose={() => setEdit(false)} onSave={(rows) => { save({ rows, hideAt: 0 }); setEdit(false); }} />;
+  if (!v.rows.length) {
+    if (v.hideAt && now - v.hideAt < 30 * 86400000) return editor || null;
+    return (
+      <>
+        <div className="em-examdays" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "0 0 18px", padding: "10px 14px", borderRadius: 16, border: `1px dashed ${C.line}`, background: C.bg }}>
+          <span style={{ flex: 1, minWidth: 190, fontSize: 14, color: C.sub, lineHeight: 1.45 }}>시험 일정을 넣으면 과목별 D-day와 오늘 볼 범위를 보여 줘요</span>
+          <TextBtn onClick={() => setEdit(true)} style={{ fontSize: 14 }}>일정 넣기</TextBtn>
+          <TextBtn tone="sub" onClick={() => save({ rows: [], hideAt: now })} style={{ fontSize: 14 }} ariaLabel="시험 일정 안내 30일 동안 숨기기">숨기기</TextBtn>
+        </div>
+        {editor}
+      </>
+    );
+  }
+  if (!up.length) {   // 시험이 다 지났다: 마지막 시험 다음 날부터 7일 안에 처음 열면 시험 끝 카드(이스터에그) 한 번
+    const last = v.rows.reduce((m, r) => (r.d > m ? r.d : m), "");
+    const since = -daysTo(last, now);
+    if (overNow === last || (since >= 1 && since <= 7 && examOverSeen(uidK) !== last)) return <><ExamOver rows={v.rows} last={last} uid={uidK} onOpen={() => setOverNow(last)} onClose={() => setOverNow("")} onEdit={() => setEdit(true)} />{editor}</>;
+    return editor || null;
+  }
+  const focusN = (up.find((r) => r.n >= 1) || up[0]).n;
+  const focus = up.filter((r) => r.n === focusN);
+  const todayN = up.filter((r) => r.n === 0).length;
+  const wrongOf = (s) => { const fam = subjFamily(s); return fam === "기타" ? 0 : pool.filter((g) => g.subj === fam && g.ids.length).slice(0, WRONG_MAX_EX).reduce((t, g) => t + g.ids.length, 0); };   // wrongBank 가 가져오는 만큼만
+  const head = focusN === 0 ? "오늘 시험" : focusN === 1 ? `내일(${mdOf(focus[0].d)} ${wdOf(focus[0].d)}) 시험 · 오늘 볼 범위` : `${mdOf(focus[0].d)}(${wdOf(focus[0].d)}) 시험 · 오늘 볼 범위`;
+  return (
+    <>
+      <div className="em-examdays" style={{ margin: "0 0 18px", padding: "14px 16px", borderRadius: 18, border: `1px solid ${C.line}`, background: C.card, boxShadow: C.shadow }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontSize: 15, fontWeight: 800, color: C.ink, flex: 1 }}>시험 D-day{todayN && focusN > 0 ? <span style={{ fontSize: 13, fontWeight: 600, color: C.bad }}> · 오늘 시험 {todayN}과목</span> : null}</span>
+          <TextBtn onClick={() => setEdit(true)} style={{ fontSize: 14 }}>일정 고치기</TextBtn>
+        </div>
+        <div style={{ display: "flex", gap: 6, overflowX: "auto", margin: "8px -4px 0", padding: "2px 4px 4px" }} role="list" aria-label="과목별 남은 날">
+          {up.map((r, i) => (
+            <span key={i} role="listitem" title={`${mdOf(r.d)}(${wdOf(r.d)}) ${r.s}`} style={{ flex: "0 0 auto", fontSize: 13.5, fontWeight: 700, padding: "5px 11px", borderRadius: 999, background: r.n === focusN ? C.accentSoft : C.bg, color: r.n === 0 ? C.bad : r.n === focusN ? C.accent : C.inkMid, border: `1px solid ${r.n === focusN ? C.accent : C.line}` }}>
+              {r.s || "시험"} {dLabel(r.n)}
+            </span>
+          ))}
+        </div>
+        <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${C.lineSoft}` }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: C.sub, marginBottom: 6 }}>{head}</div>
+          <div style={{ display: "grid", gap: 6 }}>
+            {focus.map((r, i) => {
+              const w = wrongOf(r.s);
+              return (
+                <div key={i} style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", fontSize: 14.5, lineHeight: 1.5 }}>
+                  <b style={{ color: C.ink, flex: "0 0 auto" }}>{r.s || "시험"}</b>
+                  <span style={{ flex: 1, minWidth: 120, color: r.r ? C.inkMid : C.sub, overflowWrap: "anywhere" }}>{r.r || "범위를 안 적었어요"}</span>
+                  {w > 0 && <TextBtn onClick={() => onWrong(d.items, { quizzes: d.quizzes, subj: subjFamily(r.s) })} style={{ fontSize: 13.5, minHeight: 40, margin: "-8px 0" }} ariaLabel={`${r.s} 틀린 문제 ${w}개 다시 풀기`}>오답 {w}개 풀기</TextBtn>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      {editor}
+    </>
+  );
+}
+
+/* 이스터에그: 시험 끝난 날(2026-12-14 사용자 A안). D-day 띠에 넣은 마지막 시험 다음 날부터 7일 안에 홈을 처음 열면 한 번만,
+   띠 자리에서 과목 칩이 하나씩 뒤집혀 지워지고 빨간 '종료' 도장 → OMR 동그라미가 떨어짐 → 한 줄 + 숨은 테마 '방학'(새벽 남색) 열림.
+   본 기록은 계정별 localStorage(마지막 시험 날짜), 서버 요청 없음. 움직임 줄이기면 끝난 모습만(CSS 기본값이 끝 화면) */
+const EXAM_OVER = (uid) => "exam-maker:examOver:" + uid;
+const examOverSeen = (uid) => { try { return localStorage.getItem(EXAM_OVER(uid)) || ""; } catch (e) { return ""; } };
+function ExamOver({ rows, last, uid, onOpen, onClose, onEdit }) {
+  const subs = [];
+  rows.slice().sort((a, b) => a.d.localeCompare(b.d)).forEach((r) => { const s = r.s || "시험"; if (!subs.includes(s)) subs.push(s); });
+  const chips = subs.slice(0, 10);
+  const stampAt = chips.length * 0.25 + 0.35;
+  const [dots] = useState(() => Array.from({ length: 16 }, () => ({ x: 3 + Math.random() * 92, t: stampAt + 0.3 + Math.random() * 1.4, r: -20 + Math.random() * 40 })));
+  const [prev, setPrev] = useState(null);   // '방학 테마 써 보기' 전 테마(되돌리기용)
+  useEffect(() => {
+    try { localStorage.setItem(EXAM_OVER(uid), last); } catch (e) {}
+    eggThemeUnlockId("banghak");
+    onOpen();
+  }, []);
+  const using = themeGet() === "banghak";
+  return (
+    <div className="em-examdays em-over" role="status" style={{ margin: "0 0 18px", padding: "14px 16px", borderRadius: 18, border: `1px solid ${C.line}`, background: C.card, boxShadow: C.shadow }}>
+      {dots.map((o, i) => <span key={i} className="em-over-dot" aria-hidden="true" style={{ left: o.x + "%", animationDelay: o.t + "s", rotate: o.r + "deg" }} />)}
+      <span className="em-over-stamp" aria-hidden="true" style={{ animationDelay: stampAt + "s" }}>종료</span>
+      <div style={{ fontSize: 15, fontWeight: 800, color: C.ink, paddingRight: 96 }}>시험 끝<span style={{ fontSize: 13, fontWeight: 600, color: C.sub }}> · {mdOf(last)}({wdOf(last)})까지 다 봤어요</span></div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "10px 0 0", paddingRight: 80 }} role="list" aria-label="끝난 과목">
+        {chips.map((s, i) => (
+          <span key={i} role="listitem" className="em-over-chip" style={{ animationDelay: i * 0.25 + "s", fontSize: 13.5, fontWeight: 700, padding: "5px 11px", borderRadius: 999, background: C.bg, color: C.inkMid, border: `1px solid ${C.line}` }}>{s}</span>
+        ))}
+        {subs.length > chips.length && <span style={{ fontSize: 13, color: C.sub, alignSelf: "center" }}>외 {subs.length - chips.length}과목</span>}
+      </div>
+      <div className="em-over-msg" style={{ animationDelay: stampAt + 0.6 + "s", marginTop: 12, paddingTop: 10, borderTop: `1px solid ${C.lineSoft}` }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: C.ink, lineHeight: 1.5 }}>수고했어요. 오늘은 아무것도 안 풀어도 돼요</div>
+        <div style={{ fontSize: 13.5, color: C.sub, margin: "4px 0 10px", lineHeight: 1.5 }}>숨은 테마 '방학'을 찾았어요. 계정 화면의 화면 색에서도 고를 수 있어요</div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          {using && prev != null
+            ? <Btn kind="soft" onClick={() => { themeSet(prev); setPrev(null); }} style={{ width: "auto", padding: "10px 18px", fontSize: 15 }}>원래 색으로</Btn>
+            : !using && <Btn onClick={() => { setPrev(themeGet()); themeSet("banghak"); }} style={{ width: "auto", padding: "10px 18px", fontSize: 15 }}>방학 테마 써 보기</Btn>}
+          <TextBtn onClick={onEdit} style={{ fontSize: 14 }}>다음 시험 일정 넣기</TextBtn>
+          <TextBtn tone="sub" onClick={onClose} style={{ fontSize: 14 }} ariaLabel="시험 끝 카드 닫기">닫기</TextBtn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const SUBJ_SUGGEST = ["국어", "수학", "영어", "한국사", "통합과학", "통합사회", "과학", "사회", "정보", "기술가정"];
+function ExamDaysEditor({ rows, user, onClose, onSave }) {
+  const tomorrow = ymdOf(Date.now() + 86400000);
+  const [list, setList] = useState(() => (rows.length ? rows.map((r) => ({ ...r })) : [{ d: tomorrow, s: "", r: "" }]));
+  const set = (i, k, val) => setList((l) => l.map((r, j) => (j === i ? { ...r, [k]: val } : r)));
+  const add = () => setList((l) => (l.length >= 30 ? l : [{ d: l.length ? l[0].d : tomorrow, s: "", r: "" }, ...l]));   // 새 줄은 맨 위(같은 날 과목이 여럿이라 날짜는 맨 위 줄을 따름)
+  const ok = list.filter((r) => okYmd(r.d) && r.s.trim());
+  const badN = list.filter((r) => (r.s.trim() || r.r.trim()) && !(okYmd(r.d) && r.s.trim())).length;   // 적다 만 줄(날짜가 이상하거나 과목이 빔)은 저장 안 됨
+  const sugg = [...new Set([...((user && user.subjects) || []), ...SUBJ_SUGGEST])].slice(0, 20);
+  const doSave = () => onSave(ok.map((r) => ({ d: r.d, s: r.s.trim().slice(0, 20), r: r.r.trim().slice(0, 120) })).sort((a, b) => a.d.localeCompare(b.d)));
+  return (
+    <Modal title="시험 일정" onClose={onClose} closeOnBackdrop={false}>
+      <p style={{ fontSize: 13.5, color: C.sub, margin: "0 0 12px", lineHeight: 1.5 }}>날짜·과목은 꼭, 범위는 적으면 홈에 '오늘 볼 범위'로 떠요. 이 기기에만 저장돼요.</p>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, margin: "0 0 12px" }}>
+        <Btn kind="soft" onClick={add} disabled={list.length >= 30}>+ 과목 추가</Btn>
+        <Btn onClick={doSave}>저장 ({ok.length}과목)</Btn>
+      </div>
+      {badN > 0 && <p role="status" style={{ fontSize: 13.5, color: C.warn, margin: "0 0 10px", lineHeight: 1.5 }}>날짜가 이상하거나 과목이 빈 줄 {badN}개는 저장되지 않아요.</p>}
+      <datalist id="em-examdays-subj">{sugg.map((s) => <option key={s} value={s} />)}</datalist>
+      <div style={{ display: "grid", gap: 10, maxHeight: "55vh", overflowY: "auto", paddingRight: 2 }}>
+        {list.map((r, i) => (
+          <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 136px", gap: 6, alignItems: "center", padding: 10, borderRadius: 12, border: `1px solid ${C.line}`, background: C.card }}>   {/* 360px 에서도 과목·날짜가 안 잘리게: 과목 | 날짜 / 범위 | × */}
+            <Field value={r.s} onChange={(val) => set(i, "s", val)} placeholder="과목" maxLength={20} list="em-examdays-subj" ariaLabel={`${i + 1}번째 과목`} style={{ padding: "9px 10px", fontSize: 15 }} />
+            <input type="date" className="em-in" value={r.d} onChange={(e) => set(i, "d", e.target.value)} aria-label={`${i + 1}번째 시험 날짜`}
+              style={{ fontFamily: FONT, fontSize: 14.5, color: C.ink, background: C.field, border: `1px solid ${C.line}`, borderRadius: 10, padding: "9px 2px", minWidth: 0, width: "100%", boxSizing: "border-box" }} />
+            <div style={{ gridColumn: "1 / -1", display: "flex", gap: 4, alignItems: "center" }}>
+              <Field value={r.r} onChange={(val) => set(i, "r", val)} placeholder="범위 (예: 이차함수 ~ 원의 방정식)" maxLength={120} ariaLabel={`${i + 1}번째 범위`} style={{ padding: "9px 10px", fontSize: 15 }} />
+              <button type="button" className="em-btn" onClick={() => setList((l) => l.filter((_, j) => j !== i))} aria-label={`${i + 1}번째 줄 지우기`}
+                style={{ width: 40, height: 44, border: "none", background: "none", color: C.sub, fontSize: 20, cursor: "pointer", borderRadius: 10 }}>×</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
+/* 홈: 오답만 다시 풀기(2026-12-14). 시험지마다 마지막 응시에서 틀린 문제를 모아 바로 다시 푼다. 다시 풀어 맞힌 것은 빠지고(기기 기록),
+   과목이 둘 이상이면 과목 칩으로 그 과목만. 틀린 문제가 없으면 안 보이고, 다 맞혀서 비었으면 한 줄만 */
+function WrongDrill({ d, onGo }) {
+  const pool = useMemo(() => (d && d.items ? wrongPool(d.items, d.quizzes, d.uid) : []), [d]);
+  const [, bump] = useState(0);
+  const hideKey = "exam-maker:wrongDoneHide:" + ((d && d.uid) || "");
+  let hid = ""; try { hid = localStorage.getItem(hideKey) || ""; } catch (e) {}
+  const live = pool.filter((g) => g.ids.length).slice(0, WRONG_MAX_EX);   // wrongBank 가 가져오는 만큼만 센다
+  const n = live.reduce((s, g) => s + g.ids.length, 0), done = pool.reduce((s, g) => s + g.done, 0);
+  if (!n && (!done || hid === String(done))) return null;
+  const go = (o) => onGo(d.items, { quizzes: d.quizzes, ...o });
+  const bySub = [];
+  live.forEach((g) => { const x = bySub.find((b) => b.k === g.subj); if (x) x.n += g.ids.length; else bySub.push({ k: g.subj, n: g.ids.length }); });
+  bySub.sort((a, b) => b.n - a.n);
+  const exN = live.length;
+  if (!n) return (
+    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", margin: "0 0 18px", padding: "12px 16px", borderRadius: 16, border: `1px solid ${C.line}`, background: C.goodSoft }}>
+      <span style={{ flex: 1, minWidth: 180, fontSize: 14.5, fontWeight: 600, color: C.good }}>틀렸던 문제 {done}개를 다시 풀어서 다 맞혔어요</span>
+      <TextBtn onClick={() => go({ all: true })} style={{ fontSize: 14 }}>처음부터 다시 풀기</TextBtn>
+      <TextBtn tone="sub" onClick={() => { try { localStorage.setItem(hideKey, String(done)); } catch (e) {} bump((x) => x + 1); }} style={{ fontSize: 14 }} ariaLabel="다 맞혔어요 줄 닫기">닫기</TextBtn>
+    </div>
+  );
+  const chip = { fontFamily: FONT, fontSize: 14, fontWeight: 600, minHeight: 40, padding: "8px 14px", borderRadius: 999, border: `1px solid ${C.line}`, background: C.bg, color: C.ink, cursor: "pointer" };
+  return (
+    <div className="em-wrongdrill" style={{ margin: "0 0 18px", padding: "16px", borderRadius: 18, border: `1px solid ${C.line}`, background: C.card, boxShadow: C.shadow }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <div style={{ flex: 1, minWidth: 170 }}>
+          <div style={{ fontSize: 17, fontWeight: 800, color: C.ink }}>오답만 다시 풀기</div>
+          <div style={{ fontSize: 13.5, color: C.sub, marginTop: 3, lineHeight: 1.45 }}>시험지 {exN}개에서 틀린 문제 {n}개{done ? ` · 다시 맞힌 ${done}개는 뺐어요` : ""}</div>
+        </div>
+        <Btn onClick={() => go({})} style={{ width: "auto", padding: "11px 20px" }} ariaLabel={`틀린 문제 ${n}개 모두 다시 풀기`}>{n}문제 풀기</Btn>
+      </div>
+      {bySub.length > 1 && (
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }} role="group" aria-label="과목만 골라 풀기">
+          {bySub.map((b) => <button key={b.k} type="button" className="em-btn" style={chip} onClick={() => go({ subj: b.k })}>{b.k} <span style={{ color: C.accent }}>{b.n}</span></button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ── 화면: 홈 ────────────────────────────────── */
-function HomeScreen({ exams, recent, onNew, onList, onCode, onStudy, onOpenRecent, onSettings, mode, toast, user, onAdmin, onStudents, onMyResults, onAccount, notes, onOpenNote, onSeenAll, cleanup, trashSoon, onTrash }) {
+function HomeScreen({ exams, recent, onNew, onList, onCode, onStudy, onOpenRecent, onSettings, mode, toast, user, onAdmin, onStudents, onMyResults, onAccount, notes, onOpenNote, onSeenAll, cleanup, trashSoon, onTrash, onWrongBank }) {
   const role = (user && user.role) || "admin";
   const [d, refreshHome] = useHomeData(user, mode);
   const items = [];
@@ -2768,6 +3027,8 @@ function HomeScreen({ exams, recent, onNew, onList, onCode, onStudy, onOpenRecen
           {server && <TrashSoonBanner soon={trashSoon} onOpen={onTrash} />}
           {server && cleanup && <CleanupNotice soon={cleanupSoon(cleanup, exams, user && user.id, Date.now())} onList={onList} />}
           {server && <HomeHero d={d} user={user} onOpen={onOpenRecent} onAssign={scrollAssign} onStudy={onStudy} onCode={onCode} />}
+          {server && <ExamDays d={d} user={user} onWrong={onWrongBank} />}
+          {server && onWrongBank && <WrongDrill d={d} onGo={onWrongBank} />}
           {server && <NoteList notes={notes || []} onOpen={onOpenNote} onSeenAll={onSeenAll} />}
           {server && <HomeStats d={d} onMyResults={onMyResults} onStudy={onStudy} onAssign={scrollAssign} onRefresh={refreshHome} />}
           {server && <div className="em-only-m">{assignEl}</div>}
@@ -3586,7 +3847,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
   const MAT_MAX = 20000;
   /* 자료 파일 넣기: 글자는 '자료'에 이어 붙이고(이름 머리표), 사진·PDF 쪽은 사진 목록으로.
      읽는 동안 사용자가 고친 '자료'를 덮어쓰지 않도록 함수형으로 덧붙이고, 파일마다 넣은 글자·사진을 기억해 빼기 버튼이 함께 지운다 */
-  const addFiles = async (fs) => {
+  const addFiles = async (fs, opt) => {   // opt.noOcr: 스캐너 '그대로 옮기기'로 온 사진 — 고급이 사진을 그대로 읽으니 글자 읽기 몫을 쓰지 않음(2026-12-14)
     let room = lim.photos - photos.length, cut = false, estLen = material.length;   // estLen: 한도 넘김 알림용 어림값(실제 자르기는 setMaterial 안에서)
     for (let i = 0; i < fs.length; i++) {
       const f = fs[i];
@@ -3602,7 +3863,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
       room -= imgs.length;
       // 사진·스캔 PDF: 계정에 저장된 글자가 있으면 꺼내고, 없으면 서버 AI 로 읽어 저장(서버 방식에서만)
       let ocr = null;
-      if (r.ocr && server && estLen < MAT_MAX - 50) {   // 자료 칸이 이미 차 있으면 읽어도 못 넣으니 몫을 안 씀(교차 검토)
+      if (r.ocr && server && estLen < MAT_MAX - 50 && !(opt && opt.noOcr)) {   // 자료 칸이 이미 차 있으면 읽어도 못 넣으니 몫을 안 씀(교차 검토)
         ocr = { sha: "", from: "", pages: r.images.slice(0, OCR_PAGES) };
         try { ocr.sha = await fileSha(f); } catch (e) { ocr.sha = ""; }
         const got = ocr.sha ? await remote().matGet([ocr.sha], MAT_VER).catch(() => null) : null;
@@ -3667,8 +3928,8 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
     if (!initFiles) return;
     const fs = [...(initFiles.files || [])];
     if (initFiles.text) fs.push(new File([initFiles.text], "스캐너에서_뽑은_글자.txt", { type: "text/plain" }));
-    if (!initFiles.text && fs.length && server) setMode("pro");
-    if (fs.length) addFiles(fs);
+    if ((initFiles.copy || !initFiles.text) && fs.length && server) setMode("pro");
+    if (fs.length) addFiles(fs, { noOcr: !!initFiles.copy });
   }, []);
   const removeFile = (f) => {
     if (f.block) setMaterial((m) => m.replace("\n\n" + f.block, "").replace(f.block, "").trim());
@@ -3708,6 +3969,9 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
   useEffect(() => { if (remote().kind !== "server") return; remote().aiUsage().then((u) => { if (u && u.ok) setAiLeft(Object.fromEntries(u.items.map((x) => [x.f, x.left]))); }).catch(() => {}); }, []);
   /* 내 분석 리포트 반영(2026-12-05): 내 기록의 약점(weakPoints — 분석 리포트 '추천 학습'과 같은 계산) 중 과목·범위와 겹치는 것을 보여 주고, 켠 것만 출제에 넘긴다 */
   const [weakOn, setWeakOn] = useState(!!initWeak && server);
+  /* 그대로 옮기기(2026-12-14): 사진 속 인쇄된 문제를 새로 만들지 않고 문구·보기 순서 그대로 시험지로(고급 사진 방식만). 스캐너 '문제 그대로 옮기기'로 오면 켜진 채 */
+  const [copyOn, setCopyOn] = useState(!!(initFiles && initFiles.copy));
+  const copy = copyOn && mode === "pro" && photos.length > 0;
   const [weakSrc, setWeakSrc] = useState(null);   // studentResults 응답(한 번만 받음) | "err"
   const [weakOff, setWeakOff] = useState({});
   useEffect(() => {
@@ -3737,7 +4001,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
         if (!examId) { setBusy(false); setProg(""); setErr("시험지를 먼저 저장하지 못했어요. 잠시 후 다시 해 주세요."); return; }
         setProg("");
       }
-      const rq = await remote().jobCreate({ scope: scopeOrFiles(), material: material.trim(), count, difficulty, kind, kinds, subject: subject || tbSubj, textbook, explainLen, ...(examId ? { examId } : {}), ...(weakPick.length ? { weak: weakPick } : {}) }, type, photos.length);
+      const rq = await remote().jobCreate({ scope: scopeOrFiles(), material: material.trim(), count: copy ? Math.min(lim.count, 60) : count, difficulty, kind, ...(copy ? {} : { kinds }), subject: subject || tbSubj, textbook, explainLen, ...(examId ? { examId } : {}), ...(weakPick.length && !copy ? { weak: weakPick } : {}), ...(copy ? { copy: true } : {}) }, type, photos.length);
       if (!rq.ok) { setBusy(false); setErr(errMsg(rq)); return; }
       if (rq.left != null) setAiLeft((x) => ({ ...(x || {}), job: rq.left }));
       /* 사진 업로드가 중간에 실패하면 만들어 둔 작업을 취소해 uploading 상태로 남지 않게 한다(3개 한도 소진 방지) */
@@ -3845,10 +4109,17 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
                   ))}
                 </div>
               )}
+              {mode === "pro" && photos.length > 0 && (
+                <CheckRow on={copyOn} onToggle={() => setCopyOn((v) => !v)} style={{ marginTop: 10 }}>
+                  <Check on={copyOn} size={20} />
+                  <span style={{ fontSize: 14.5, lineHeight: 1.5 }}><b>사진 속 문제 그대로 옮기기</b> <span style={{ color: C.sub, fontSize: 13 }}>— 새 문제를 만들지 않고 인쇄된 문제·보기를 순서 그대로 옮겨요(최대 {Math.min(lim.count, 60)}문항). 정답은 사진의 정답표나 AI가 풀어서 정하고, 손글씨·채점 표시는 빼요</span></span>
+                </CheckRow>
+              )}
             </>
           )}
           <Field multiline rows={4} value={material} onChange={setMaterial} placeholder="자료 (선택) — 넣으면 이 내용에서만 출제해요" maxLength={MAT_MAX} style={{ marginTop: 10, fontSize: 14 }} />
           {material.length > 0 && <div style={{ fontSize: 12, color: C.sub, textAlign: "right", marginTop: 2 }}>{material.length.toLocaleString()} / {MAT_MAX.toLocaleString()}자</div>}
+          {!copy && (<>
           {label("문제 수")}
           <Seg value={custom ? "custom" : count} onChange={(v) => { if (v === "custom") { setCustom(true); setCountStr(String(count)); } else { setCustom(false); setCount(v); } }} items={[[10, "10개"], [25, "25개"], ["custom", "직접 입력"]]} />
           {custom && <input type="number" min="1" max={lim.count} placeholder={`1~${lim.count}`} value={countStr} onChange={(e) => { setCountStr(e.target.value); const n = parseInt(e.target.value, 10); if (n >= 1 && n <= lim.count) setCount(n); }} onBlur={() => setCountStr(String(count))} className="em-in" aria-label="문제 수" style={{ marginTop: 8, width: "100%", boxSizing: "border-box", fontFamily: FONT, fontSize: 15, color: C.ink, background: C.field, border: `1px solid ${C.line}`, borderRadius: 12, padding: "10px 12px" }} />}
@@ -3856,7 +4127,8 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
           <Seg value={difficulty} onChange={setDifficulty} items={[["기초", "기초"], ["기본", "기본"], ["발전", "발전"], ["심화", "심화"]]} />
           {label(`유형 (여러 개면 고르게 나눔${kinds.length > 1 ? ": " + kindPlan(count).map((p) => `${KIND_KO[p.kind]} ${p.count}`).join(" · ") : ""})`)}
           <Seg value={kinds} onChange={toggleKind} items={[["single", "객관식 (정답 1개)"], ["multi", "객관식 (복수 정답)"], ["tf", "참·거짓"], ["real", "실전형 (5지선다·ㄱㄴㄷ 조합)"], ["short", "주관식"], ["essay", "서술형"]]} />
-          {server && me && (
+          </>)}
+          {server && me && !copy && (
             <>
               <CheckRow on={weakOn} onToggle={() => setWeakOn((v) => !v)} style={{ marginTop: 14 }}>
                 <Check on={weakOn} size={20} />
@@ -3911,7 +4183,7 @@ function GenerateModal({ onClose, onAdd, initScope, initFiles, genAvail, subject
             </p>
           )}
           <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
-            <Btn onClick={run} disabled={busy || !!reading || (!scopeOrFiles() && !(mode === "pro" && photos.length)) || (mode === "fast" && !genAvail) || (mode === "pro" && !server)}>{busy ? (mode === "pro" ? prog || "요청하는 중…" : prog || (kinds.length > 1 ? "문제를 만드는 중…" : "문제를 만드는 중… (최대 1분)")) : reading ? "파일 읽는 중…" : mode === "pro" ? (photos.length ? `사진·쪽 ${photos.length}장으로 Claude에게 요청하기` : "Claude에게 요청하기") : "문제 만들기"}</Btn>
+            <Btn onClick={run} disabled={busy || !!reading || (!scopeOrFiles() && !(mode === "pro" && photos.length)) || (mode === "fast" && !genAvail) || (mode === "pro" && !server)}>{busy ? (mode === "pro" ? prog || "요청하는 중…" : prog || (kinds.length > 1 ? "문제를 만드는 중…" : "문제를 만드는 중… (최대 1분)")) : reading ? "파일 읽는 중…" : mode === "pro" ? (copy ? `사진·쪽 ${photos.length}장의 문제 옮기기 요청` : photos.length ? `사진·쪽 ${photos.length}장으로 Claude에게 요청하기` : "Claude에게 요청하기") : "문제 만들기"}</Btn>
             <Btn kind={manual ? "soft" : "ghost"} onClick={onClose}>{manual ? "직접 문제 만들기" : "닫기"}</Btn>
           </div>
       </>
@@ -4235,7 +4507,7 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
   /* 방금 AI 가 넣은 문항 묶음(2026-12-05): 기본 생성은 이 화면에서, 고급 발주는 서버가 넣은 것(genFresh = exam.gen). 표시 + 실행 취소 한 번으로 통째로 빼기 */
   const [fresh, setFresh] = useState(() => (genFresh && genFresh.ids && genFresh.ids.length ? { ids: new Set(genFresh.ids), n: genFresh.n || genFresh.ids.length, dropped: genFresh.dropped || 0, server: true } : null));
   const [weakInit] = useState(!!genWeak);
-  const [genFilesInit] = useState(genFiles || null);   // 스캐너에서 보낸 것(부모가 곧 지우므로 처음 값을 잡아 둠)
+  const [genFilesInit, setGenFilesInit] = useState(genFiles || null);   // 스캐너에서 보낸 것(부모가 곧 지우므로 처음 값을 잡아 둠)
   const [shareCode, setShareCode] = useState(null);
   const [showProblems, setShowProblems] = useState(false);
   const [leaveAsk, setLeaveAsk] = useState(false);
@@ -4267,6 +4539,9 @@ function EditorScreen({ draft, setDraft, dirty, busy, onSave, onShare, onBack, o
   }, []);
   const [resultsOpen, setResultsOpen] = useState(false);
   const [genOpen, setGenOpen] = useState(!!genInit || !!genAuto);
+  /* 2026-12-14: 창을 한 번 닫으면 비운다 — 다시 열 때 같은 사진이 두 번 들어가고 '그대로 옮기기'가 다시 켜지던 것 */
+  const genWasOpen = useRef(false);
+  useEffect(() => { if (genOpen) genWasOpen.current = true; else if (genWasOpen.current && genFilesInit) setGenFilesInit(null); }, [genOpen]);
   const [manualMode] = useState(!!genAuto && !genInit);   // 새 시험지: 닫기 대신 "직접 문제 만들기"
   useEffect(() => { if ((genInit || genAuto) && onGenInitUsed) onGenInitUsed(); }, []);
   const [tagsRaw, setTagsRaw] = useState({});   // 문항별 태그 입력 중 문자열(쉼표 입력 중에도 유지)
@@ -6981,6 +7256,7 @@ function ExamMaker() {
   const [printSrc, setPrintSrc] = useState(null); // 인쇄·PDF 모달에 넘길 시험지
   const [genAuto, setGenAuto] = useState(false);
   const [genFiles, setGenFiles] = useState(null);   // 스캐너에서 보낸 사진·글자 → AI 생성 창 파일 칸에
+  const handoffOpened = useRef(false);   // 스캐너에서 넘긴 것을 열었으면 로그인 마무리(afterLogin)가 홈으로 덮지 않게(2026-12-14: 첫 로그인 때 창이 열렸다 바로 닫히던 것)
   const handoffDone = useRef(false);   // 새 시험지는 AI 생성 창을 먼저 연다(직접 만들기 버튼으로 닫음)
   const examsRef = useRef([]);
   useEffect(() => { examsRef.current = exams; }, [exams]);
@@ -7026,6 +7302,7 @@ function ExamMaker() {
     const want = wantRef.current; wantRef.current = null;   // 로그인 전에 주소로 연 화면(#/admin 등)이 있으면 로그인 뒤 그 화면으로(못 보낸 결과가 먼저면 버림)
     if (p && p.uid === u.id && p.view) { setRun(p.view.run); setResult(p.view.result); setSaveState(null); setScreen("result"); sendResult(p); return; }
     pendingRef.current = null;
+    if (handoffOpened.current) { handoffOpened.current = false; return; }   // 스캐너에서 넘긴 새 시험지·AI 생성 창이 이미 열림(한 번만)
     setScreen(want && canOpenScreen(u, want) ? want : "home");
   };
   /* 로그아웃·세션 만료: 앞 사용자의 응시·결과·편집 상태도 비운다(뒤로 가기로 다음 사람이 보지 않게). 못 보낸 결과는 pendingRef 에 화면째 남아 같은 계정이 다시 들어올 때만 되살림 */
@@ -7034,7 +7311,7 @@ function ExamMaker() {
     gradePoll.current++;
     setRun(null); setResult(null); setResultId(null); setSaveState(null); setPicked({}); setTyped({});
     setDraft(null); setSavedSnap(null); setPrintSrc(null); setExportText(null); setRemakeItems(null);
-    setRecent([]); setName("");
+    setRecent([]); setName(""); handoffOpened.current = false; setGenFiles(null);
   };
   const logoutNow = async () => {
     await remote().logout();
@@ -7291,36 +7568,42 @@ function ExamMaker() {
     handoffDone.current = true;
     (async () => {
       const h = await scanHandoffTake(user.id); if (!h) return;
+      handoffOpened.current = true;
       setGenFiles(h); newExam();
-      flash(`스캐너에서 보낸 ${h.files.length ? `사진 ${h.files.length}장` : '글자'}을 'AI로 문제 만들기'에 넣었어요.`);
+      flash(h.copy ? `스캐너에서 보낸 사진 ${h.files.length}장을 넣었어요. '사진 속 문제 그대로 옮기기'가 켜져 있어요.` : `스캐너에서 보낸 ${h.files.length ? `사진 ${h.files.length}장` : '글자'}을 'AI로 문제 만들기'에 넣었어요.`);
     })();
   }, [ready, user]);
   /* 추천 학습: 약점 태그를 범위로 AI 생성 창을 바로 연다 */
-  /* 오답 은행: 최근 시험지(최대 10개)의 마지막 응시에서 틀린 문항만 모아 한 번에 다시 푼다(기록에는 안 남음) */
-  const wrongBank = async (items) => {
+  /* 오답 은행: 시험지마다 마지막 응시에서 틀린 문항만 모아 한 번에 다시 푼다(기록에는 안 남음).
+     2026-12-14 '오답만 다시 풀기': o.subj = 과목 계열만, o.quizzes = 과목을 알 서버 quizzes, o.all = 다시 풀어 맞힌 것도 넣기. 최근 시험지 20개까지 */
+  const wrongBank = async (items, opt) => {
+    const o = opt || {};
     setBusy(true);
     try {
-      const latest = {};
-      (items || []).forEach((it) => { if (!(it.code in latest) && Array.isArray(it.detail)) latest[it.code] = it; });
-      const wrongBy = Object.values(latest)
-        .map((it) => ({ code: it.code, ids: new Set(it.detail.filter((d) => !d.ok && !d.p).map((d) => String(d.q))) }))
-        .filter((x) => x.ids.size)
-        .slice(0, 10);
-      if (!wrongBy.length) return flash("최근 기록에 틀린 문제가 없습니다.");
+      const pool = wrongPool(items, o.quizzes, user ? user.id : "", o.all).filter((g) => !o.subj || g.subj === o.subj);
+      const doneN = pool.reduce((s, g) => s + g.done, 0);
+      const wrongBy = pool.filter((g) => g.ids.length).slice(0, WRONG_MAX_EX).map((g) => ({ code: g.code, ids: new Set(g.ids) }));
+      if (!wrongBy.length) {
+        if (doneN && !o.all) { if (window.confirm(`틀렸던 문제 ${doneN}개를 다시 풀어서 다 맞혔어요. 맞힌 것까지 처음부터 다시 풀까요?`)) await wrongBank(items, { ...o, all: true }); return; }
+        return flash(o.subj ? `${o.subj} 기록에 틀린 문제가 없습니다.` : "최근 기록에 틀린 문제가 없습니다.");
+      }
       const got = await Promise.all(wrongBy.map((x) => remote().getQuiz(x.code)));
-      const questions = [];
+      const questions = [], gone = [];
       got.forEach((g, i) => {
+        /* 마감·휴지통·삭제된 시험지와 정답을 뺀 시험지(QUIZ_MASK: 기기에서 채점 못 함)는 건너뛰고 기기에 적어 홈 숫자에서도 뺀다. 네트워크 실패는 안 적음 */
+        if (g && (g.masked || (!g.ok && ["closed", "trashed", "not_found", "corrupt"].includes(g.error)))) { gone.push(`${wrongBy[i].code}:*`); return; }
         const src = g && g.ok ? parsePayload(JSON.stringify(g.quiz)) : null;
-        if (!src) return;   // 마감·삭제된 시험지는 건너뛴다
+        if (!src) return;
         src.questions.filter((q) => wrongBy[i].ids.has(String(q.id))).forEach((q) => {
           const own = Array.isArray(q.options) && q.options.length >= 2 ? q.options : src.options;
           questions.push({ ...q, id: `${wrongBy[i].code}:${q.id}`, src: q.src || `${(src.title || wrongBy[i].code).slice(0, 10)} ${src.questions.indexOf(q) + 1}번`, options: own, tags: [...(q.tags || []), src.title].filter(Boolean) });
         });
       });
+      if (user && gone.length) wrongOkAdd(user.id, gone);
       if (!questions.length) return flash("틀린 문제가 있던 시험지를 지금은 열 수 없습니다(마감·삭제).");
-      const src = { title: "오답 모아 풀기", desc: `최근 시험지 ${wrongBy.length}개에서 틀린 ${questions.length}문항`, options: [], questions, shuffle: true, timeLimit: 0, subject: "" };
+      const src = { title: o.subj ? `오답 모아 풀기 · ${o.subj}` : "오답 모아 풀기", desc: `최근 시험지 ${wrongBy.length}개에서 틀린 ${questions.length}문항${doneN && !o.all ? ` · 다시 풀어 맞힌 ${doneN}개는 뺐어요` : ""}`, options: [], questions, shuffle: true, timeLimit: 0, subject: o.subj || "" };
       const run0 = buildRun(src, "", new Set(questions.map((q) => q.id)));
-      run0.owner = "";
+      run0.owner = ""; run0.bank = true;
       setRun(run0);
       setPicked({}); setTyped({});
       setResult(null);
@@ -7687,6 +7970,8 @@ function ExamMaker() {
     setScreen("result");
     window.scrollTo(0, 0);
 
+    /* 오답만 다시 풀기: 다시 풀어 맞힌 문항을 기기에 적어 두면 다음 오답 모음에서 빠진다(오답 모음 = 코드 없는 run.bank, 시험지 하나의 틀린 문제 다시 풀기 = 코드 있는 partial) */
+    if (user && !run.preview && (run.bank || (run.partial && run.code)) && !keyWait) wrongOkAdd(user.id, rows.filter((r) => r.ok).map((r) => (run.bank ? String(r.q.id) : `${run.code}:${r.q.id}`)));
     if (run.partial || run.preview) return;   // 틀린 문제 다시 풀기·출제자 미리 보기는 기록하지 않는다
     const trimmed = name.trim().slice(0, 20);
     /* 최근 목록 + 이름 기억 (내 저장소). 정답 뺀 시험지는 정답을 받은 뒤(applyKey) 점수와 함께 넣는다 */
@@ -7708,7 +7993,7 @@ function ExamMaker() {
 
   const retryWrong = (ids) => {
     const r0 = buildRun(run.src, run.code, new Set(ids));
-    r0.owner = run.owner; r0.preview = run.preview;
+    r0.owner = run.owner; r0.preview = run.preview; r0.bank = run.bank;
     setRun(r0);
     setPicked({}); setTyped({});
     setResult(null);
@@ -7717,7 +8002,7 @@ function ExamMaker() {
   };
   const retryAll = () => {
     const r0 = buildRun(run.src, run.code, run.code ? null : new Set(run.src.questions.map((q) => q.id)));   // 코드 없는 런(오답 모아 풀기)은 기록하지 않는 연습으로
-    r0.owner = run.owner; r0.preview = run.preview;
+    r0.owner = run.owner; r0.preview = run.preview; r0.bank = run.bank;
     setRun(r0);
     setPicked({}); setTyped({});
     setResult(null);
@@ -7866,6 +8151,7 @@ function ExamMaker() {
         cleanup={cleanup}
         trashSoon={trashSoon}
         onTrash={openTrash}
+        onWrongBank={remote().kind === "server" ? wrongBank : null}
         mode={remote().kind}
         toast={toast}
         onSettings={() => setSettingsOpen(true)}
