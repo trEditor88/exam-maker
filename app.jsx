@@ -794,7 +794,7 @@ const serverRemote = {
   userList: () => apiGet({ action: "userList" }),
   userCreate: (b) => withRcCode((c) => apiPost({ action: "userCreate", ...b, ...c })),
   userUpdate: (b) => withRcCode((c) => apiPost({ action: "userUpdate", ...b, ...c })),
-  userDelete: (id) => apiPost({ action: "userDelete", id }),
+  userDelete: (id) => withRcCode((c) => apiPost({ action: "userDelete", id, ...c })),
   examList: () => apiGet({ action: "examList" }),
   examSave: (exam) => apiPost({ action: "examSave", exam }),
   examDelete: (id) => apiPost({ action: "examDelete", id }),
@@ -7588,7 +7588,11 @@ function ExamMaker() {
         if (doneN && !o.all) { if (window.confirm(`틀렸던 문제 ${doneN}개를 다시 풀어서 다 맞혔어요. 맞힌 것까지 처음부터 다시 풀까요?`)) await wrongBank(items, { ...o, all: true }); return; }
         return flash(o.subj ? `${o.subj} 기록에 틀린 문제가 없습니다.` : "최근 기록에 틀린 문제가 없습니다.");
       }
-      const got = await Promise.all(wrongBy.map((x) => remote().getQuiz(x.code)));
+      // 정답 가리기(QUIZ_MASK)면 getQuiz 는 정답이 빠진 시험지를 준다 → 그 코드만 푼 사람용 quizReview 로 다시(12-12 검수: 전부 틀림·해설 빈칸). 볼 권한이 없을 때만 masked 그대로 → 아래서 건너뜀
+      const got = await Promise.all(wrongBy.map(async (x) => {
+        const g = await remote().getQuiz(x.code); if (!(g && g.ok && g.masked)) return g;
+        const v = await remote().quizReview(x.code); return v && v.error === "forbidden" ? g : v;
+      }));
       const questions = [], gone = [];
       got.forEach((g, i) => {
         /* 마감·휴지통·삭제된 시험지와 정답을 뺀 시험지(QUIZ_MASK: 기기에서 채점 못 함)는 건너뛰고 기기에 적어 홈 숫자에서도 뺀다. 네트워크 실패는 안 적음 */
