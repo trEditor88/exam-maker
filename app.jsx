@@ -28,6 +28,7 @@ const C = {
   good: "var(--em-good)", goodSoft: "var(--em-goodSoft)",
   warn: "var(--em-warn)", warnSoft: "var(--em-warnSoft)",
   bad: "var(--em-bad)", badSoft: "var(--em-badSoft)",
+  cardLine: "var(--em-cardLine)", navOn: "var(--em-navOn)",   // 그림자 있는 카드의 테두리·고른 메뉴 바탕(밝은 테마만 따로, 나머지는 line·card 와 같음)
   shadow: "var(--em-shadow)", dim: "var(--em-dim)",
   onAccent: "var(--em-onAccent)",   // 액센트 배경 위 글자색(다크에서는 어두운 글자로 대비 확보)
   warnLine: "var(--em-warnLine)",   // 경고 상자 테두리
@@ -36,7 +37,7 @@ const C = {
   warnChip: "var(--em-warnChip)", onWarnChip: "var(--em-onWarnChip)",
 };
 /* Light 하우스 팔레트(설명서·리포트·오답노트와 같은 얼굴) */
-const THEME_LIGHT = { bg: "#FFFFFF", card: "#F5F5F7", field: "#FFFFFF", ink: "#1D1D1F", inkMid: "#3A3A3C", sub: "#6E6E73", line: "#E0E0E0", lineSoft: "#ECECEF", accent: "#0066CC", accentSoft: "#E8F1FB", good: "#15803D", goodSoft: "#E6F4EA", warn: "#9A6700", warnSoft: "#FFF4DD", bad: "#C0392B", badSoft: "#FBE9E7", shadow: "0 4px 20px rgba(0,0,0,.05)", dim: "rgba(29,29,31,.45)", onAccent: "#FFFFFF", warnLine: "#F3DFB0", badChip: "#C0392B", onBadChip: "#FFFFFF", warnChip: "#8A5A00", onWarnChip: "#FFFFFF" };
+const THEME_LIGHT = { bg: "#FAFAFC", card: "#FFFFFF", field: "#FFFFFF", ink: "#1D1D1F", inkMid: "#3A3A3C", sub: "#636369", line: "#E0E0E0", lineSoft: "#ECECEF", accent: "#0066CC", accentSoft: "#E8F1FB", good: "#15803D", goodSoft: "#E6F4EA", warn: "#9A6700", warnSoft: "#FFF4DD", bad: "#C0392B", badSoft: "#FBE9E7", shadow: "2px 4px 12px rgba(0,0,0,.08)", cardLine: "transparent", navOn: "#E8E8ED", dim: "rgba(29,29,31,.45)", onAccent: "#FFFFFF", warnLine: "#F3DFB0", badChip: "#C0392B", onBadChip: "#FFFFFF", warnChip: "#8A5A00", onWarnChip: "#FFFFFF" };
 const THEME_DARK = { bg: "#000000", card: "#1C1C1E", field: "#2C2C2E", ink: "#F5F5F7", inkMid: "#D1D1D6", sub: "#A1A1A6", line: "#3A3A3C", lineSoft: "#2C2C2E", accent: "#4A9EFF", accentSoft: "#17304B", good: "#4CC38A", goodSoft: "#143021", warn: "#E0A526", warnSoft: "#3A2E10", bad: "#FF6B5B", badSoft: "#3B1A17", shadow: "none", dim: "rgba(0,0,0,.6)", onAccent: "#000000", warnLine: "#5A4A1E", badChip: "#C62828", onBadChip: "#FFFFFF", warnChip: "#E0A526", onWarnChip: "#000000" };   // 다크 primary 버튼: 흰 글자(2.9:1) 대신 어두운 글자(7:1)
 /* 이스터에그 ② 테마(2026-12-13 사용자): 풀기 코드 2MH41 → K 를 찾으면 '화면 색'에 생긴다. 검정에 가까운 초록 + 옅은 빨간 불빛 + 옅은 이모지 배열(배경만, 글자 대비는 다크와 같은 수준) */
 const THEME_2MH = { bg: "#060A06", card: "#101810", field: "#172117", ink: "#ECF7EC", inkMid: "#CFE3CF", sub: "#9DB89D", line: "#2A3A2A", lineSoft: "#1A261A", accent: "#3BE36A", accentSoft: "#10301A", good: "#3BE36A", goodSoft: "#0F2A16", warn: "#E6C23A", warnSoft: "#2E2A0E", bad: "#FF4D40", badSoft: "#3A1210", shadow: "none", dim: "rgba(0,0,0,.6)", onAccent: "#031006", warnLine: "#5C5020", badChip: "#D3302A", onBadChip: "#FFFFFF", warnChip: "#E6C23A", onWarnChip: "#000000" };   // 모든 색을 초록·빨강과 그 섞임(노랑)으로(2026-12-13 사용자)
@@ -274,7 +275,7 @@ function applyTheme() {
   document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
 }
 const themeSet = (v) => { try { v === "auto" ? localStorage.removeItem(LS_PREFIX + "theme") : localStorage.setItem(LS_PREFIX + "theme", v); } catch (e) {} applyTheme(); };
-const themeVars = (t) => Object.keys(t).map((k) => `--em-${k}:${t[k]};`).join("");
+const themeVars = (t0) => { const t = { cardLine: t0.line, navOn: t0.card, ...t0 }; return Object.keys(t).map((k) => `--em-${k}:${t[k]};`).join(""); };
 const UI_CSS = `
 :root{${themeVars(THEME_LIGHT)}color-scheme:light;}
 :root[data-theme="dark"]{${themeVars(THEME_DARK)}color-scheme:dark;}
@@ -474,6 +475,8 @@ ${EGG_PAINT.map(([id, hero, subj, fill, a, b]) => `:root[data-theme="${id}"] .em
 @keyframes em2mhHouse{0%{opacity:0;transform:translate(-50%,-46%) scale(.96)}15%{opacity:1;transform:translate(-50%,-50%)}55%{opacity:1;filter:none}80%{opacity:.35;filter:brightness(.45)}100%{opacity:0;filter:brightness(.45)}}
 @keyframes emIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .em-page{animation:emIn .25s ease-out;}
+/* 밝은 테마는 카드도 입력칸도 흰색이라 빈 칸은 테두리가 유일한 표시(3:1 이상, design/README.md) */
+:root:not([data-theme]) .em-in:not(:focus),:root[data-theme="light"] .em-in:not(:focus),:root:not([data-theme]) .em-ck,:root[data-theme="light"] .em-ck{border-color:#8A8A8F !important;}
 .em-in:focus{border-color:${C.accent} !important;box-shadow:0 0 0 3px ${C.accentSoft};}
 .em-btn:focus-visible{outline:2px solid ${C.accent};outline-offset:2px;}
 .em-row{transition:border-color .15s,background .15s,transform .15s;}
@@ -481,7 +484,7 @@ ${EGG_PAINT.map(([id, hero, subj, fill, a, b]) => `:root[data-theme="${id}"] .em
 .em-row:hover{border-color:${C.accent};}
 .em-stat:hover{transform:translateY(-1px);}
 .em-stats{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0 0 18px;}
-.em-hstat{display:flex;align-items:center;gap:16px;width:100%;text-align:left;border:1px solid ${C.line};border-radius:20px;padding:18px 20px;cursor:pointer;font-family:${FONT};box-shadow:${C.shadow};color:${C.ink};}
+.em-hstat{display:flex;align-items:center;gap:16px;width:100%;text-align:left;border:1px solid ${C.cardLine};border-radius:20px;padding:18px 20px;cursor:pointer;font-family:${FONT};box-shadow:${C.shadow};color:${C.ink};}
 .em-hstat > span:first-child > span{display:block;}
 .em-hstat .em-hstat-chip{display:inline-block !important;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid ${C.line};}
 .em-hstat-val{font-size:40px;font-weight:800;letter-spacing:-0.03em;line-height:1.05;color:${C.ink};}
@@ -490,7 +493,7 @@ ${EGG_PAINT.map(([id, hero, subj, fill, a, b]) => `:root[data-theme="${id}"] .em
 .em-ring-num{position:relative;font-size:19px;font-weight:800;color:${C.ink};letter-spacing:-0.02em;}
 .em-ring-ico{width:42px;height:42px;display:inline-flex;}
 .em-mini-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
-.em-mstat{display:block;width:100%;min-width:0;text-align:left;background:${C.card};border:1px solid ${C.line};border-radius:16px;padding:12px 14px;cursor:pointer;font-family:${FONT};box-shadow:${C.shadow};}
+.em-mstat{display:block;width:100%;min-width:0;text-align:left;background:${C.card};border:1px solid ${C.cardLine};border-radius:16px;padding:12px 14px;cursor:pointer;font-family:${FONT};box-shadow:${C.shadow};}
 .em-mstat-val{display:block;font-size:22px;font-weight:800;letter-spacing:-0.02em;line-height:1.2;margin:4px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 @media (min-width:1200px){.em-stats{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);} .em-mini-row{grid-template-columns:minmax(0,1fr);} .em-hstat{height:100%;align-items:center;padding:22px 24px;} .em-ring{width:112px;height:112px;} .em-ring-num{font-size:25px;} .em-ring-ico{width:52px;height:52px;} .em-hstat-val{font-size:46px;}}   /* 넓은 PC: 주인공 왼쪽, 작은 카드 셋은 오른쪽에 세로로(1024~1199 는 홈 본문이 400px 남짓이라 폰처럼 위아래) */
 .em-hstat:disabled{cursor:default;}
@@ -528,8 +531,8 @@ body.em-has-nav .em-page{padding-bottom:104px !important;}
   .em-nav{left:0;top:0;bottom:0;right:auto;width:220px;flex-direction:column;justify-content:flex-start;border-top:none;border-right:1px solid ${C.line};padding:22px 12px;gap:4px;}
   .em-nav-logo{display:block;font-size:20px;font-weight:800;padding:6px 12px 18px;color:${C.ink};letter-spacing:-0.02em;}
   .em-nav-item{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:10px;font-size:15px;padding:10px 12px;width:100%;box-sizing:border-box;min-height:44px;}
-  .em-nav-item[aria-current="page"]{background:${C.card};color:${C.ink};}
-  .em-nav-item:hover{background:${C.card};}
+  .em-nav-item[aria-current="page"]{background:${C.navOn};color:${C.ink};}
+  .em-nav-item:hover{background:${C.navOn};}
   .em-nav-item.em-nav-more{display:flex;}
   .em-nav-item.em-nav-acct{display:none;}
   .em-nav-profile{display:flex;align-items:center;gap:10px;margin-top:auto;width:100%;box-sizing:border-box;background:${C.card};border:1px solid ${C.line};border-radius:16px;padding:12px;cursor:pointer;font-family:inherit;text-align:left;}
@@ -620,10 +623,10 @@ input[aria-label="공유 코드"]::placeholder{font-size:17px;font-weight:500;le
 /* 내 시험지: 휴대폰은 카드, PC(1024px+)는 한 줄 목록 */
 .em-exam-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;}   /* minmax(0,…): 긴 제목(줄바꿈 없음)이 칸 폭을 늘려 휴대폰에서 카드가 화면 밖으로 넘치던 것 막음(2026-12-13) */
 .em-exam-main{max-width:100%;}
-.em-exam-item{background:${C.card};border:1px solid ${C.line};border-radius:18px;padding:14px 16px;box-shadow:${C.shadow};}
+.em-exam-item{background:${C.card};border:1px solid ${C.cardLine};border-radius:18px;padding:14px 16px;box-shadow:${C.shadow};}
 .em-exam-item .em-exam-act{margin-top:8px;}
 @media (min-width:1024px){
-  .em-exam-list{gap:0;border:1px solid ${C.line};border-radius:18px;background:${C.card};overflow:hidden;box-shadow:${C.shadow};}
+  .em-exam-list{gap:0;border:1px solid ${C.cardLine};border-radius:18px;background:${C.card};overflow:hidden;box-shadow:${C.shadow};}
   .em-exam-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;border:none;border-radius:0;border-bottom:1px solid ${C.line};padding:10px 16px;box-shadow:none;background:transparent;}
   .em-exam-item:last-child{border-bottom:none;} .em-exam-item:hover{background:${C.accentSoft};}
   .em-exam-item .em-exam-act{margin-top:0;white-space:nowrap;}
@@ -1974,6 +1977,7 @@ function Field({ value, onChange, placeholder, multiline, style, maxLength, onEn
 function Check({ on, size = 22 }) {
   return (
     <span
+      className={on ? undefined : "em-ck"}
       aria-hidden="true"
       style={{
         width: size,
@@ -2030,7 +2034,7 @@ function CheckRow({ on, onToggle, children, padding = "10px 12px", style }) {
 
 function Card({ children, style, className }) {
   return (
-    <div className={"em-card" + (className ? " " + className : "")} style={{ background: C.card, border: `1px solid ${C.line}`, borderRadius: 18, padding: 18, boxShadow: C.shadow, ...style }}>
+    <div className={"em-card" + (className ? " " + className : "")} style={{ background: C.card, border: `1px solid ${C.cardLine}`, borderRadius: 18, padding: 18, boxShadow: C.shadow, ...style }}>
       {children}
     </div>
   );
@@ -2330,7 +2334,7 @@ function StatCard({ label, value, sub, pct, tone = "accent", onClick }) {
   const col = { accent: C.accent, good: C.good, warn: C.warn, bad: C.bad }[tone] || C.accent;
   return (
     <button className="em-btn em-row em-stat" onClick={onClick} aria-label={`${label} ${value}${sub ? ", " + sub : ""}`}
-      style={{ display: "block", width: "100%", textAlign: "left", background: C.card, border: `1px solid ${C.line}`, borderRadius: 18, padding: "14px 16px", cursor: "pointer", fontFamily: FONT, boxShadow: C.shadow }}>
+      style={{ display: "block", width: "100%", textAlign: "left", background: C.card, border: `1px solid ${C.cardLine}`, borderRadius: 18, padding: "14px 16px", cursor: "pointer", fontFamily: FONT, boxShadow: C.shadow }}>
       <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: "0.06em", color: C.sub }}>{label}</div>
       <div style={{ fontSize: 26, fontWeight: 800, color: tone === "warn" ? C.warn : C.ink, margin: "4px 0 2px", letterSpacing: "-0.02em", lineHeight: 1.15 }}>{value}</div>
       <div style={{ fontSize: 12.5, color: C.sub, minHeight: 18, lineHeight: 1.4 }}>{sub || ""}</div>
@@ -2790,7 +2794,7 @@ function AssignList({ d, onOpen, limit, onMore }) {
           const st = assignStatus(a);
           return (
             <button key={a.id} className="em-btn em-row" onClick={() => st.open && !a.done ? onOpen(a.code) : a.done ? onOpen(a.code) : null} disabled={!st.open && !a.done}
-              style={{ textAlign: "left", background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: "12px 14px", cursor: st.open || a.done ? "pointer" : "default", fontFamily: FONT, boxShadow: C.shadow, opacity: st.open || a.done ? 1 : 0.7 }}>
+              style={{ textAlign: "left", background: C.card, border: `1px solid ${C.cardLine}`, borderRadius: 14, padding: "12px 14px", cursor: st.open || a.done ? "pointer" : "default", fontFamily: FONT, boxShadow: C.shadow, opacity: st.open || a.done ? 1 : 0.7 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 <SubjThumb subject={a.subject} size={46} />
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -2893,7 +2897,7 @@ function ExamDays({ d, user, onWrong }) {
   const head = focusN === 0 ? "오늘 시험" : focusN === 1 ? `내일(${mdOf(focus[0].d)} ${wdOf(focus[0].d)}) 시험 · 오늘 볼 범위` : `${mdOf(focus[0].d)}(${wdOf(focus[0].d)}) 시험 · 오늘 볼 범위`;
   return (
     <>
-      <div className="em-examdays" style={{ margin: "0 0 18px", padding: "14px 16px", borderRadius: 18, border: `1px solid ${C.line}`, background: C.card, boxShadow: C.shadow }}>
+      <div className="em-examdays" style={{ margin: "0 0 18px", padding: "14px 16px", borderRadius: 18, border: `1px solid ${C.cardLine}`, background: C.card, boxShadow: C.shadow }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ fontSize: 15, fontWeight: 800, color: C.ink, flex: 1 }}>시험 D-day{todayN && focusN > 0 ? <span style={{ fontSize: 13, fontWeight: 600, color: C.bad }}> · 오늘 시험 {todayN}과목</span> : null}</span>
           <TextBtn onClick={() => setEdit(true)} style={{ fontSize: 14 }}>일정 고치기</TextBtn>
@@ -2945,7 +2949,7 @@ function ExamOver({ rows, last, uid, onOpen, onClose, onEdit }) {
   }, []);
   const using = themeGet() === "banghak";
   return (
-    <div className="em-examdays em-over" role="status" style={{ margin: "0 0 18px", padding: "14px 16px", borderRadius: 18, border: `1px solid ${C.line}`, background: C.card, boxShadow: C.shadow }}>
+    <div className="em-examdays em-over" role="status" style={{ margin: "0 0 18px", padding: "14px 16px", borderRadius: 18, border: `1px solid ${C.cardLine}`, background: C.card, boxShadow: C.shadow }}>
       {dots.map((o, i) => <span key={i} className="em-over-dot" aria-hidden="true" style={{ left: o.x + "%", animationDelay: o.t + "s", rotate: o.r + "deg" }} />)}
       <span className="em-over-stamp" aria-hidden="true" style={{ animationDelay: stampAt + "s" }}>종료</span>
       <div style={{ fontSize: 15, fontWeight: 800, color: C.ink, paddingRight: 96 }}>시험 끝<span style={{ fontSize: 13, fontWeight: 600, color: C.sub }}> · {mdOf(last)}({wdOf(last)})까지 다 봤어요</span></div>
@@ -3031,7 +3035,7 @@ function WrongDrill({ d, onGo }) {
   );
   const chip = { fontFamily: FONT, fontSize: 14, fontWeight: 600, minHeight: 40, padding: "8px 14px", borderRadius: 999, border: `1px solid ${C.line}`, background: C.bg, color: C.ink, cursor: "pointer" };
   return (
-    <div className="em-wrongdrill" style={{ margin: "0 0 18px", padding: "16px", borderRadius: 18, border: `1px solid ${C.line}`, background: C.card, boxShadow: C.shadow }}>
+    <div className="em-wrongdrill" style={{ margin: "0 0 18px", padding: "16px", borderRadius: 18, border: `1px solid ${C.cardLine}`, background: C.card, boxShadow: C.shadow }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <div style={{ flex: 1, minWidth: 170 }}>
           <div style={{ fontSize: 17, fontWeight: 800, color: C.ink }}>오답만 다시 풀기</div>
@@ -3111,7 +3115,7 @@ function HomeScreen({ exams, recent, onNew, onList, onCode, onStudy, onOpenRecen
           {items.length > 0 && <div className="em-quick">
             {items.map((it) => (
               <button key={it.t} className={"em-btn em-row" + (it.wide ? " em-quick-wide" : "") + (it.mOnly ? " em-only-m" : "")} onClick={it.go}
-                style={{ textAlign: "left", background: it.wide ? C.accentSoft : C.card, border: `1px solid ${it.wide ? C.accent : C.line}`, borderRadius: 16, padding: "14px 16px", cursor: "pointer", fontFamily: FONT, boxShadow: C.shadow }}>
+                style={{ textAlign: "left", background: it.wide ? C.accentSoft : C.card, border: `1px solid ${it.wide ? C.accent : C.cardLine}`, borderRadius: 16, padding: "14px 16px", cursor: "pointer", fontFamily: FONT, boxShadow: C.shadow }}>
                 <div style={{ fontSize: 16.5, fontWeight: 700, color: it.wide ? C.accent : C.ink, marginBottom: 3 }}>{it.wide ? "+ " : ""}{it.t}</div>
                 <div style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.45 }}>{it.d}</div>
               </button>
@@ -5835,7 +5839,7 @@ function StudyScreen({ onBack, flash, toast, user }) {
         const active = !!detail && detail.name === w.name;
         return (
           <button key={w.name} className="em-btn em-row" onClick={() => openDetail(w.name)} aria-current={active ? "true" : undefined}
-            style={{ display: "block", width: "100%", textAlign: "left", background: active ? C.accentSoft : C.card, border: `1px solid ${active ? C.accent : C.line}`, borderRadius: 14, padding: "14px 16px", marginBottom: 10, cursor: "pointer", fontFamily: FONT, boxShadow: C.shadow }}>
+            style={{ display: "block", width: "100%", textAlign: "left", background: active ? C.accentSoft : C.card, border: `1px solid ${active ? C.accent : C.cardLine}`, borderRadius: 14, padding: "14px 16px", marginBottom: 10, cursor: "pointer", fontFamily: FONT, boxShadow: C.shadow }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               {(() => { const [h, t] = shNameParts(w.name); return <span style={{ fontSize: 16, fontWeight: 700, color: C.ink, overflowWrap: "anywhere" }}>{h}{t && <span style={{ fontSize: 12.5, fontWeight: 500, color: C.sub }}> {t}</span>}</span>; })()}{statusBadge(w.status)}{w.pending > 0 && <Badge tone="warn">확인 질문 {w.pending}</Badge>}
             </div>
