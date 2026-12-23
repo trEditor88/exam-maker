@@ -1815,6 +1815,24 @@ function wrongPool(items, quizzes, uid, all) {
   return groups;
 }
 const WRONG_MAX_EX = 20;   // 한 번에 가져올 시험지 수(홈 카드 숫자도 같은 상한으로 센다)
+
+/* ── 고급 발주 진행률(2026-12-23) ──
+   숫자는 서버가 알려 준 단계(jobPublic.stage)가 끝날 때만 오른다. 시간으로 어림해 올리지 않는다.
+   top = 이 발주가 가장 멀리 간 단계(loadJobs 가 기억) → 다시 처음부터 만들게 돼도 숫자는 안 내려간다. 끝나기 전에는 99 가 끝 */
+const GEN_STEPS = ["문제 쓰기", "다시 풀어 검증", "답이 갈린 문제 심판", "시험지에 넣기"];
+const GEN_PCT = [0, 25, 50, 75, 99];
+const genRank = (j) => (j && j.status === "running" ? Math.max(1, ["", "write", "check", "judge", "save"].indexOf(j.stage || "")) : 0);
+function genProg(j) {
+  const now = genRank(j), top = Math.max(now, Number(j.top) || 0), done = j.status === "done";
+  const n = j.params && j.params.count;
+  const say = done ? "다 만들었어요"
+    : j.status === "error" ? "만들지 못했어요"
+    : j.status === "uploading" ? "사진을 올리는 중"
+    : now < top ? (now ? "중간에 끊겨 다시 만드는 중" : "중간에 끊겨 다시 기다리는 중")
+    : ["차례를 기다리는 중", n && j.type !== "photo" ? `${n}문제를 쓰는 중` : "문제를 쓰는 중", "답을 가리고 다시 푸는 중", "답이 갈린 문제를 다시 보는 중", "시험지에 넣는 중"][now];
+  return { now, top, pct: done ? 100 : GEN_PCT[top], say, keeps: j.status === "queued" || j.status === "running" };   // keeps: 창을 닫아도 서버에서 계속 도는 상태(사진 올리는 중은 브라우저가 올리므로 아님)
+}
+const genSince = (t) => { const m = Math.max(0, Math.floor((Date.now() - t) / 60000)); return m < 1 ? "방금 시작" : m < 60 ? `${m}분째` : `${Math.floor(m / 60)}시간 ${m % 60}분째`; };
 /* ── 공용 UI ─────────────────────────────────── */
 function Btn({ children, onClick, kind = "primary", disabled, style, ariaLabel }) {
   const base = {
@@ -2094,6 +2112,64 @@ function ProgressBar({ value, max }) {
   return (
     <div aria-label={`진행률 ${pct}%`} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} style={{ height: 6, background: C.lineSoft, borderRadius: 999, overflow: "hidden" }}>
       <div style={{ width: `${pct}%`, height: "100%", background: C.accent, transition: "width .2s" }} />
+    </div>
+  );
+}
+
+/* 고급 발주 진행률(2026-12-23): 막대 + 진행 창. 색은 토큰(C)만 */
+function GenBar({ pct, height = 6, bad, label }) {
+  return (
+    <div role="progressbar" aria-label={label || "문제 만들기 진행률"} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} style={{ height, background: C.line, borderRadius: 999, overflow: "hidden" }}>
+      <div style={{ width: `${pct}%`, height: "100%", borderRadius: 999, background: bad ? C.bad : C.accent, transition: "width .6s cubic-bezier(.16,1,.3,1)" }} />
+    </div>
+  );
+}
+function GenProgressModal({ job, title, shared, onClose, onOpen, onRetry }) {
+  const [, setTick] = useState(0);
+  useEffect(() => { const id = setInterval(() => setTick((t) => t + 1), 15000); return () => clearInterval(id); }, []);
+  const p = genProg(job), done = job.status === "done", fail = job.status === "error", res = job.result || {};
+  const more = done ? `문제 ${res.count || 0}개를 시험지에 넣었어요.${res.dropped ? ` 정답 검사에서 ${res.dropped}개는 뺐어요.` : ""}`
+    : fail ? job.error || "잠시 후 다시 발주해 주세요."
+    : job.status === "uploading" ? "다 올라갈 때까지 창을 닫지 마세요."
+    : p.now < p.top ? (p.now ? "문제 쓰기부터 다시 하고 있어요." : "차례가 오면 문제 쓰기부터 다시 해요.") + " 숫자는 여기서 이어 가요."
+    : p.now === 1 ? "가장 오래 걸리는 단계예요. 숫자는 단계가 끝날 때마다 올라가요."
+    : "숫자는 단계가 끝날 때마다 올라가요.";
+  return (
+    <div style={{ fontFamily: FONT, color: C.ink, wordBreak: "keep-all" }}>{/* 떠 있는 창은 Shell 밖에 그려져 글꼴·글자색을 여기서 준다 */}
+    <Modal title={done ? "문제가 다 됐어요" : fail ? "문제를 만들지 못했어요" : "문제 만드는 중"} onClose={onClose}>
+      <div className="em-genp">
+        {title && <div style={{ fontSize: 14, color: C.sub, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>}
+        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", margin: "14px 0 10px" }}>
+          <span style={{ fontSize: 48, fontWeight: 700, lineHeight: 1, letterSpacing: "-.03em", fontVariantNumeric: "tabular-nums", color: fail ? C.sub : C.ink }}>{p.pct}<span style={{ fontSize: 24, marginLeft: 2 }}>%</span></span>
+          {!done && !fail && <span style={{ fontSize: 14, color: C.sub }}>{genSince(job.createdAt)}</span>}
+        </div>
+        <GenBar pct={p.pct} height={8} bad={fail} />
+        <div role="status" aria-live="polite" style={{ margin: "14px 0 0" }}>
+          {!done && !fail && <div style={{ fontSize: 17, fontWeight: 600 }}>{p.say}</div>}
+          <div style={{ fontSize: done || fail ? 15 : 14, color: fail ? C.bad : C.sub, lineHeight: 1.6, marginTop: 4 }}>{more}</div>
+        </div>
+        {!fail && !done && (
+          <ol style={{ listStyle: "none", margin: "16px 0 0", padding: "14px 0 0", borderTop: `1px solid ${C.line}`, display: "grid", gap: 10 }}>
+            {GEN_STEPS.map((s, i) => {
+              const k = i + 1, st = k < p.now ? "done" : k === p.now ? "now" : "wait";
+              return (
+                <li key={s} aria-current={st === "now" ? "step" : undefined} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 15, fontWeight: st === "now" ? 600 : 400, color: st === "now" ? C.ink : C.sub }}>
+                  <span aria-hidden="true" style={{ width: 20, height: 20, flex: "0 0 auto", borderRadius: "50%", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, background: st === "done" ? C.accent : "transparent", color: st === "done" ? C.onAccent : C.accent, border: `2px solid ${st === "wait" ? C.line : C.accent}` }}>{st === "done" ? "✓" : st === "now" ? <span className="em-gen-dot" style={{ marginRight: 0 }} /> : ""}</span>
+                  <span style={{ flex: 1, minWidth: 0 }}>{s}</span>
+                  {k === 3 && p.now !== 3 && <span style={{ fontSize: 13, color: C.sub }}>필요할 때만</span>}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        {p.keeps && <p style={{ margin: "16px 0 0", fontSize: 14, color: C.inkMid, lineHeight: 1.6 }}>창을 닫아도 계속 만들어요. 끝나면 알려 드려요.{shared && " 공유한 시험지는 편집만 잠시 막히고 풀기는 그대로 돼요."}</p>}
+        <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
+          <Btn kind="ghost" onClick={onClose}>닫기</Btn>
+          {done && onOpen && <Btn onClick={onOpen}>시험지 열기</Btn>}
+          {fail && onRetry && <Btn onClick={onRetry}>다시 발주</Btn>}
+        </div>
+      </div>
+    </Modal>
     </div>
   );
 }
@@ -3169,7 +3245,6 @@ function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onE
   const anyBusy = Object.values(gens).some((g) => g && g.st === "busy");
   const [, setTick] = useState(0);   // 생성 중 '지난 시간'을 30초마다 다시 그림
   useEffect(() => { if (!anyBusy) return; const id = setInterval(() => setTick((t) => t + 1), 30000); return () => clearInterval(id); }, [anyBusy]);
-  const since = (t) => { const m = Math.max(0, Math.floor((Date.now() - t) / 60000)); return m < 1 ? "방금 시작" : m < 60 ? `${m}분째` : `${Math.floor(m / 60)}시간 ${m % 60}분째`; };
   const [assign, setAssign] = useState(null);
   const canAssign = remote().kind === "server" && user && user.role !== "student";
   const toTrash = remote().kind === "server" && !!user;   // 서버 계정: '삭제'는 휴지통으로(응시 기록 보존, 2026-12-11). 이 브라우저 저장(로컬)은 그대로 바로 삭제
@@ -3203,17 +3278,22 @@ function ListScreen({ exams, onOpen, onNew, onDelete, onDuplicate, onImport, onE
                 <button className="em-btn em-exam-main" onClick={() => onOpen(e.id)} style={{ background: "none", border: "none", padding: 0, textAlign: "left", cursor: "pointer", fontFamily: FONT, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
                     <SubjThumb subject={e.subject} size={40} />
-                    <div style={{ minWidth: 0 }}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
                       <div className="em-exam-title" style={{ fontSize: 17, fontWeight: 700, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.title || "제목 없음"}</div>
                       <div className="em-exam-meta" style={{ fontSize: 13, color: C.sub, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginTop: 3 }}>
                         <span>{e.subject ? `${e.subject} · ` : ""}문제 {e.questions.length}개 · {fmtDate(e.updatedAt)} 수정{e.level && e.level !== "기본" ? ` · ${e.level}` : ""}</span>
                         {e.code && <Badge tone={stale ? "warn" : "good"}>{stale ? `코드 ${e.code} · 다시 공유 필요` : `코드 ${e.code}`}</Badge>}
-                        {busy && <Badge tone="warn"><span className="em-gen-dot" aria-hidden="true" />생성 중 · {since(job.createdAt)}</Badge>}
+                        {busy && <Badge tone="accent"><span className="em-gen-dot" aria-hidden="true" />생성 중 · {genSince(job.createdAt)}</Badge>}
                         {g && g.st === "fail" && <Badge tone="bad">생성 실패</Badge>}
                         {e.keep && <Badge tone="accent">보관 중</Badge>}
                         {!e.keep && autoSoon[e.id] && hideSoon[e.id] !== autoSoon[e.id] && <Badge tone="warn">{`⚠ ${cleanWhen(autoSoon[e.id], Date.now(), "휴지통으로")}`}</Badge>}
                         {g && g.st === "new" && <Badge tone="good">새로 만들어짐{e.gen && e.gen.n ? ` · ${e.gen.n}문항` : ""}</Badge>}
                       </div>
+                      {busy && (() => { const p = genProg(job); return (
+                        <div className="em-genline" style={{ marginTop: 8, maxWidth: 420 }}>
+                          <GenBar pct={p.pct} />
+                          <div style={{ fontSize: 13, color: C.inkMid, marginTop: 5, lineHeight: 1.45 }}><b style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{p.pct}%</b> · {p.say}</div>
+                        </div>); })()}
                       {g && g.st === "fail" && job && job.error && <div style={{ fontSize: 12.5, color: C.bad, marginTop: 3, lineHeight: 1.45 }}>{job.error}</div>}
                     </div>
                   </div>
@@ -7312,7 +7392,7 @@ function ExamMaker() {
     gradePoll.current++;
     setRun(null); setResult(null); setResultId(null); setSaveState(null); setPicked({}); setTyped({});
     setDraft(null); setSavedSnap(null); setPrintSrc(null); setExportText(null); setRemakeItems(null);
-    setRecent([]); setName(""); handoffOpened.current = false; setGenFiles(null);
+    setRecent([]); setName(""); handoffOpened.current = false; setGenFiles(null); setGenView("");
   };
   const logoutNow = async () => {
     await remote().logout();
@@ -7640,27 +7720,38 @@ function ExamMaker() {
     if (e.gen && !e.gen.seen && !e.gen.undone) return { st: "new", job: j || null };
     return null;
   };
+  /* 발주마다 가장 멀리 간 단계를 이 기기에 기억(새로고침해도 진행률이 뒤로 안 감). 목록에 없는 발주는 지운다 */
+  const genTops = (list) => {
+    const k = LS_PREFIX + "genTop:" + ((user && user.id) || ""); let old = {};   // 계정마다 따로(계정을 바꿨다 와도 숫자가 안 내려감)
+    try { old = JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) {}
+    const next = {}; list.forEach((j) => { const t = Math.max(genRank(j), Math.min(4, Math.floor(Number(old[j.id]) || 0))); if (t) next[j.id] = t; });
+    try { localStorage.setItem(k, JSON.stringify(next)); } catch (e) {}
+    return list.map((j) => ({ ...j, top: next[j.id] || 0 }));
+  };
+  const [genView, setGenView] = useState("");   // 진행률 창에 띄운 발주 id
+  const genViewJob = genView ? jobs.find((j) => j.id === genView) : null;
   const loadJobs = async () => {
     if (remote().kind !== "server" || !authGet()) return;
     const r = await remote().jobList(); if (!r || !r.ok) return;
     const prevActive = jobsRef.current.filter(isActiveJob).map((j) => j.id);
-    const list = (r.jobs || []).filter((j) => j.type === "gen" || j.type === "photo");
+    const list = genTops((r.jobs || []).filter((j) => j.type === "gen" || j.type === "photo"));
     jobsRef.current = list; setJobs(list);
+    setGenView((v) => (v && !list.some((j) => j.id === v) ? "" : v));   // 다른 기기에서 취소한 발주면 창도 닫음
     if (prevActive.some((id) => { const n = list.find((j) => j.id === id); return !n || !isActiveJob(n); })) await loadServerExams();   // 끝났거나 취소됨 → 시험지 다시 받기
   };
   useEffect(() => { if (!user) { jobsRef.current = []; setJobs([]); return; } loadJobs(); }, [user && user.id]);
   useEffect(() => { if (user && (screen === "list" || screen === "home")) loadJobs(); }, [screen]);
   useEffect(() => {   // 생성 중인 발주가 있으면 30초마다 상태 확인(화면이 보일 때만)
     if (!jobs.some(isActiveJob)) return;
-    const id = setInterval(() => { if (document.visibilityState === "visible") loadJobs(); }, 30000);
+    const id = setInterval(() => { if (document.visibilityState === "visible") loadJobs(); }, genView ? 10000 : 30000);   // 진행률 창을 보고 있으면 10초
     return () => clearInterval(id);
-  }, [jobs]);
+  }, [jobs, genView]);
   const BUSY_MSG = "만드는 중이에요. 끝나면 알려 드려요.";
   const openExam = (id) => {
     const e = examsRef.current.find((x) => x.id === id) || exams.find((x) => x.id === id);
     if (!e) return;
     const g = genOf(e, jobsRef.current);
-    if (g && g.st === "busy") return flash(e.code ? "만드는 중이라 편집은 잠시 막혀 있어요. 끝나면 알려 드려요." : BUSY_MSG);
+    if (g && g.st === "busy") return setGenView(g.job.id);   // 편집 대신 진행률 창
     const copy = JSON.parse(JSON.stringify(e));
     if (g && g.st === "new") {
       /* 열어 보면 '새로 만들어짐' 표시를 끈다(서버에도 저장) — 편집 화면에는 방금 들어간 문항 표시와 실행 취소 */
@@ -7679,11 +7770,17 @@ function ExamMaker() {
     await loadJobs();
     flash(r.refunded === false ? "발주를 취소했어요. 이미 만들기 시작해서 오늘 횟수는 돌아오지 않아요." : "발주를 취소했어요. 시험지는 발주 전 그대로예요.");
   };
+  const retrying = useRef(false);   // 두 번 눌러도 한 번만
   const genRetry = async (job) => {
-    const r = await remote().jobRetry(job.id);
-    if (!r.ok) return flash(errMsg(r));
-    await loadJobs();
-    flash("같은 설정으로 다시 발주했어요. 끝나면 알려 드려요.");
+    if (retrying.current) return;
+    retrying.current = true;
+    try {
+      const r = await remote().jobRetry(job.id);
+      if (!r.ok) return flash(errMsg(r));
+      if (genView) setGenView(r.job.id);   // 진행률 창에서 다시 발주하면 새 발주로 이어서
+      await loadJobs();
+    } finally { retrying.current = false; }
+    if (!genView) flash("같은 설정으로 다시 발주했어요. 끝나면 알려 드려요.");
   };
   const genDismiss = (job) => {
     try { localStorage.setItem("exam-maker:genDismiss", JSON.stringify([job.id, ...genDismissed()].slice(0, 50))); } catch (e) {}
@@ -7700,11 +7797,12 @@ function ExamMaker() {
     setSavedSnap(snapOf(next));
     return next.id;
   };
-  const genQueued = (job) => {
+  const genQueued = (job0) => {
+    const job = job0 && job0.status === "uploading" ? { ...job0, status: "queued" } : job0;   // 여기 오면 사진은 다 올라간 뒤(jobReady)
     if (job) { jobsRef.current = [job, ...jobsRef.current.filter((j) => j.id !== job.id)]; setJobs(jobsRef.current); }
     setDraft(null); setSavedSnap(null);   // 발주한 시험지는 서버가 문항을 넣으므로 옛 초안을 들고 있지 않는다
     setScreen("list");
-    flash("Claude에게 요청했어요. 이 시험지에 '생성 중'이 보이고, 끝나면 알려 드려요.");
+    if (job) setGenView(job.id);
   };
 
   const upsert = (list, item) => (list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [item, ...list]);
@@ -8139,6 +8237,8 @@ function ExamMaker() {
       {chrome}
       {exportText !== null && <ExportModal title="내보내기" text={exportText} onClose={() => setExportText(null)} flash={flash} />}
       {importOpen && <ImportModal onImport={importExams} onClose={() => setImportOpen(false)} />}
+      {genViewJob && <GenProgressModal job={genViewJob} title={(exams.find((x) => x.id === genViewJob.params.examId) || {}).title || ""} shared={!!(exams.find((x) => x.id === genViewJob.params.examId) || {}).code} onClose={() => setGenView("")} onRetry={() => genRetry(genViewJob)}
+        onOpen={async () => { const id = (genViewJob.result && genViewJob.result.examId) || genViewJob.params.examId; setGenView(""); await loadServerExams(); openExam(id); }} />}
     </>
   );
 
